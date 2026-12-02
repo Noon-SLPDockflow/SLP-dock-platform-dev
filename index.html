@@ -872,7 +872,7 @@ body.supervisor-mode #view-active-trucks td:last-child{display:none!important}
 </select>
 <input type="text" id="directionCustom" class="input-box-styled" placeholder="Please specify purpose..." style="display:none;margin-top:0.75rem" autocomplete="off">
 </div>
-<div class="form-group" id="sealNumberContainer" style="display:none;grid-column:1 / -1"><label class="badge-style" style="color:var(--accent-color)" data-i18n="Seal/Transaction">Seal/Transaction</label><input type="text" id="sealNumber" class="input-box-styled" data-i18n="Seal/Transaction" placeholder="Scan or enter seal / transaction number" style="border-color:rgba(231,201,138,0.42)" autocomplete="off" oninput="window.lookupInternalTransferBySeal(this.value)"></div>
+<div class="form-group" id="sealNumberContainer" style="display:none;grid-column:1 / -1"><label class="badge-style" style="color:var(--accent-color)" data-i18n="Seal/Transaction">Seal/Transaction</label><input type="text" id="sealNumber" class="input-box-styled" data-i18n="Seal/Transaction" placeholder="Scan or enter seal / transaction number" style="border-color:rgba(231,201,138,0.42)" autocomplete="off" oninput="window.lookupInternalTransferBySeal(this.value)"><small id="transferLookupStatus" role="status" aria-live="polite"></small></div>
 <div id="internalTransferLocations" style="display:none;grid-column:1 / -1;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.75rem">
 <div class="form-group">
 <label class="badge-style" for="transferFromLocation">From *</label>
@@ -960,6 +960,7 @@ body.supervisor-mode #view-active-trucks td:last-child{display:none!important}
 <div class="view-header-title"><h1 data-i18n="Drivers Registry">Drivers Registry</h1><p data-i18n="Centralized database of authorized personnel.">Centralized database of authorized personnel.</p><span class="registry-count-badge"><span data-i18n="Total Drivers">Total Drivers</span><strong id="driversRegistryTotal">0</strong></span></div>
 <div class="header-search-box-container" style="width:320px"><span>🔍</span><input type="text" id="driverRegistrySearch" class="header-search-input" data-i18n="Search name, id, number..." placeholder="Search name, id, plate..." oninput="if(window.debouncedFilterRegistryCards) window.debouncedFilterRegistryCards()"></div>
 </div>
+<p id="driverRegistryStatus" role="status" aria-live="polite" style="color:var(--text-muted);font-size:.85rem"></p>
 <div class="drivers-grid" id="driversRegistryContainer"></div>
 </div>
 <div id="view-security" class="app-view">
@@ -1320,6 +1321,19 @@ const API_URL="https://script.google.com/macros/s/AKfycbx-l5ZtDurtnxEqZ-gDgBAwyd
 const OCR_API_URL="https://script.google.com/macros/s/AKfycby9lTuAoee2ZUHUPtV7i0lmcmHT9L4xU0jenC-EhJpxoXSQNckRwWNInjiv6mLc7REc/exec";
 let globalLogsCache=[];
 let driversRegistryList=[];
+window.driverRegistryLoaded=false;
+window.driverRegistryRequest=null;
+window.driverRegistryFetchedAt=0;
+try{
+  const cachedDrivers=JSON.parse(localStorage.getItem("noonSlpDriverRegistry")||"null");
+  if(cachedDrivers&&Array.isArray(cachedDrivers.drivers)){
+    driversRegistryList=cachedDrivers.drivers.filter(driver=>driver&&typeof driver==="object");
+    window.driverRegistryLoaded=true;
+    window.driverRegistryFetchedAt=Number(cachedDrivers.fetchedAt)||0;
+  }
+}catch(error){
+  console.warn("Could not read the cached driver registry:",error);
+}
 let securityRegistryList=[];
 try{
   const cachedGuardRoster=JSON.parse(localStorage.getItem("noonSlpGuardRoster")||"[]");
@@ -2321,19 +2335,17 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.1";
+const CURRENT_APP_VERSION="10.2";
 function checkForNewCode(){if(document.visibilityState==="hidden"||window.updateCheckInProgress||Date.now()-(window.lastUpdateCheck||0)<600000)return;window.updateCheckInProgress=true;fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{window.lastUpdateCheck=Date.now();const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{}).finally(()=>{window.updateCheckInProgress=false;});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
 const renderAnalyticsWhenVisible=applyAnalyticsFilters;
 applyAnalyticsFilters=function(){if(document.getElementById('view-analytics').classList.contains('active-view'))renderAnalyticsWhenVisible();};
 function updateRegistryTotalCounts(){const driverCount=driversRegistryList.length;const guardCount=securityRegistryList.length;const driverTotal=document.getElementById('driversRegistryTotal');const guardTotal=document.getElementById('securityRegistryTotal');const dashboardDriverTotal=document.getElementById('metric-drivers-count');if(driverTotal)driverTotal.innerText=driverCount;if(guardTotal)guardTotal.innerText=guardCount;if(dashboardDriverTotal)dashboardDriverTotal.innerText=driverCount;}
-const renderDriversWhenVisible=compileDriversRegistryCards;
-compileDriversRegistryCards=function(){updateRegistryTotalCounts();if(document.getElementById('view-drivers').classList.contains('active-view'))renderDriversWhenVisible();};
 const renderSecurityWhenVisible=compileSecurityRegistryCards;
 compileSecurityRegistryCards=function(){updateRegistryTotalCounts();if(document.getElementById('view-security').classList.contains('active-view'))renderSecurityWhenVisible();};
 const switchViewAndRender=window.switchView;
-window.switchView=function(viewId,element){switchViewAndRender(viewId,element);if(!window.hasFetchedLogs)return;if(viewId==='history')renderHistoryWhenVisible();if(viewId==='analytics')renderAnalyticsWhenVisible();if(viewId==='drivers')renderDriversWhenVisible();if(viewId==='security')renderSecurityWhenVisible();};
+window.switchView=function(viewId,element){switchViewAndRender(viewId,element);if(!window.hasFetchedLogs)return;if(viewId==='history')renderHistoryWhenVisible();if(viewId==='analytics')renderAnalyticsWhenVisible();if(viewId==='drivers')window.compileDriversRegistryCards();if(viewId==='security')renderSecurityWhenVisible();};
 </script>
 <script>
 function normalizeDriverValue(value){return String(value||"").trim().toLowerCase().replace(/\s+/g," ");}
@@ -2679,7 +2691,18 @@ window.renderDriverSuggestions=function(value){
 window.handleLogsResponseWithVehicles=window.handleLogsResponse;
 window.handleLogsResponse=function(payload){
   window.handleLogsResponseWithVehicles(payload);
-  driversRegistryList=groupDriverRecords(driversRegistryList);
+  if(userRole!=="supervisor"&&Array.isArray(payload.drivers)){
+    driversRegistryList=groupDriverRecords(driversRegistryList);
+    window.driverRegistryLoaded=true;
+    window.driverRegistryFetchedAt=Date.now();
+    const status=document.getElementById("driverRegistryStatus");
+    if(status)status.textContent="";
+    try{
+      localStorage.setItem("noonSlpDriverRegistry",JSON.stringify({drivers:driversRegistryList,fetchedAt:window.driverRegistryFetchedAt}));
+    }catch(cacheError){
+      console.warn("Could not cache the driver registry returned with truck logs:",cacheError);
+    }
+  }
   compileDriversRegistryCards();
   if(document.getElementById("view-photo-audit")?.classList.contains("active-view"))window.renderPhotoAudit();
 };
@@ -2702,7 +2725,15 @@ window.compileDriversRegistryCards=function(){
   const container=document.getElementById("driversRegistryContainer");
   if(!container)return;
   if(typeof updateRegistryTotalCounts==="function")updateRegistryTotalCounts();
+  if(!document.getElementById("view-drivers")?.classList.contains("active-view"))return;
+  const signature=JSON.stringify([userRole,driversRegistryList]);
+  if(signature===window.lastRenderedDriverRegistrySignature&&container.childElementCount===driversRegistryList.length){
+    window.filterRegistryCards();
+    return;
+  }
+  window.lastRenderedDriverRegistrySignature=signature;
   container.replaceChildren();
+  const cards=document.createDocumentFragment();
   const isAdmin=userRole==="admin";
   driversRegistryList.forEach(profile=>{
     const card=document.createElement("div");
@@ -2777,8 +2808,9 @@ window.compileDriversRegistryCards=function(){
       actions.appendChild(deleteButton);
     }
     card.append(header,details,actions);
-    container.appendChild(card);
+    cards.appendChild(card);
   });
+  container.appendChild(cards);
   window.filterRegistryCards();
 };
 window.filterRegistryCards=function(){
@@ -2801,7 +2833,7 @@ window.switchView=function(viewId,element){
   if(viewId==="active-trucks")updateOverdueTruckRows();
   if(viewId==="active-trucks"&&userRole==="supervisor")document.body.classList.add("supervisor-mode");
   if(viewId==="photo-audit"&&userRole==="supervisor")window.loadSupervisorPhotoAudit();
-  if(viewId==="drivers"&&window.hasFetchedLogs)window.compileDriversRegistryCards();
+  if(viewId==="drivers")window.loadDriverRegistry();
   if(viewId==="photo-audit"&&userRole==="admin")window.renderPhotoAudit();
 };
 
@@ -3036,17 +3068,20 @@ executeLogin=function(name,email,noonId,role,isInitialLoad=false,assignedDocks=[
         savedGuardSession.location=loginSelectedLocation;
         localStorage.setItem("noonSlpUserSession",JSON.stringify(savedGuardSession));
         baseExecuteLogin(name,email,noonId,role,true,assignedDocks);
+        window.loadDriverRegistry(true);
         document.documentElement.classList.remove("user-session-restoring","guard-session-restoring");
         fetchLogs();
       }).catch(error=>{
         console.error("Saved guard access verification failed; restoring the previous session and retrying through normal server-checked actions:",error);
         baseExecuteLogin(name,email,noonId,role,true,assignedDocks);
+        window.loadDriverRegistry(true);
         document.documentElement.classList.remove("user-session-restoring","guard-session-restoring");
         fetchLogs();
       });
     return;
   }
   baseExecuteLogin(name,email,noonId,role,isInitialLoad,assignedDocks);
+  if(role==="admin"||role==="guard")window.loadDriverRegistry(true);
   if(role==="guard"&&!isInitialLoad){
     const savedSession=JSON.parse(localStorage.getItem("noonSlpUserSession")||"{}");
     savedSession.location=loginSelectedLocation;
@@ -3068,6 +3103,46 @@ fetchLogs=function(){
   return baseFetchLogs();
 };
 window.fetchLogs=fetchLogs;
+window.loadDriverRegistry=function(forceRefresh=false){
+  if(window.driverRegistryRequest)return window.driverRegistryRequest;
+  if(!forceRefresh&&window.driverRegistryLoaded&&Date.now()-window.driverRegistryFetchedAt<60000)return Promise.resolve(true);
+  const status=document.getElementById("driverRegistryStatus");
+  if(status&&!window.driverRegistryLoaded)status.textContent="Loading driver records...";
+  window.driverRegistryRequest=(async()=>{
+    try{
+      const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"getDriverRegistry"})});
+      if(!response.ok)throw new Error("Unable to reach the driver registry.");
+      const result=await response.json();
+      if(result.status!=="success"||!Array.isArray(result.drivers))throw new Error(result.message||"The driver registry response was invalid.");
+      const records=result.drivers.map(driver=>({
+        name:String(driver.driverName||"--"),
+        id:String(driver.iqamaNumber||"--"),
+        plate:String(driver.plateNumber||"--"),
+        phone:String(driver.mobileNumber||"--")
+      }));
+      driversRegistryList=groupDriverRecords(records);
+      window.driverRegistryLoaded=true;
+      window.driverRegistryFetchedAt=Date.now();
+      try{
+        localStorage.setItem("noonSlpDriverRegistry",JSON.stringify({drivers:driversRegistryList,fetchedAt:window.driverRegistryFetchedAt}));
+      }catch(cacheError){
+        console.warn("Could not cache the driver registry:",cacheError);
+      }
+      if(status)status.textContent="";
+      window.compileDriversRegistryCards();
+      return true;
+    }catch(error){
+      console.error("Could not load the driver registry:",error);
+      if(status)status.textContent=window.driverRegistryLoaded
+        ?"Could not refresh the driver list. Showing saved records."
+        :(error.message||"Unable to load the driver list.");
+      return false;
+    }finally{
+      window.driverRegistryRequest=null;
+    }
+  })();
+  return window.driverRegistryRequest;
+};
 function renderSupervisorDutyStatus(){
   const rows=Array.from(document.querySelectorAll("#activeYardTableBody tr"));
   rows.forEach(row=>row.querySelectorAll(".supervisor-inactive-duty-badge").forEach(badge=>badge.remove()));
@@ -3219,8 +3294,7 @@ window.handleLogsResponse=function(payload){
         ["in transit","received"].includes(String(log.transferStatus||"").trim().toLowerCase()));
   });
   previousHandleLogsResponse({...payload,logs:logs});
-  if(document.getElementById("dispatchSelect")?.value==="Receiving"&&
-     document.getElementById("direction")?.value==="ST CFCs - نقل بضائع بين مستودعات نون"){
+  if(document.getElementById("direction")?.value==="ST CFCs - نقل بضائع بين مستودعات نون"){
     window.lookupInternalTransferBySeal(document.getElementById("sealNumber").value);
   }
 };
@@ -3230,25 +3304,46 @@ function normalizeTransferSeal(value){
   return /^\d+$/.test(seal)?seal.replace(/^0+(?=\d)/,""):seal;
 }
 window.lookupInternalTransferBySeal=function(value){
-  if(document.getElementById("dispatchSelect").value!=="Receiving"||
-     document.getElementById("direction").value!=="ST CFCs - نقل بضائع بين مستودعات نون")return;
+  const status=document.getElementById("transferLookupStatus");
+  const setStatus=(message,color)=>{if(status){status.textContent=message;status.style.cssText=`display:block;margin-top:.35rem;color:${color};font-size:.8rem`;}}
+  if(document.getElementById("direction").value!=="ST CFCs - نقل بضائع بين مستودعات نون")return;
+  const dispatch=document.getElementById("dispatchSelect");
+  if(dispatch&&dispatch.value==="Dispatching"){
+    setStatus("Dispatching starts a new transfer; the seal will be recorded on check-in.","var(--text-muted)");
+    return;
+  }
   const seal=normalizeTransferSeal(value);
-  if(!seal)return;
+  if(!seal){setStatus("Enter a seal number to check for an incoming transfer.","var(--text-muted)");return;}
+  if(!window.hasFetchedLogs){setStatus("Checking transfer history...","var(--text-muted)");return;}
+  if(!loginSelectedLocation){setStatus("Choose your location before checking the seal.","var(--danger-color)");return;}
   const matches=globalLogsCache.filter(log=>
     log.recordType==="transfer"&&String(log.transferStatus||"").trim().toLowerCase()==="in transit"&&
     String(log.toLocation||"").trim()===loginSelectedLocation&&
     normalizeTransferSeal(log.sealNumber)===seal
   );
-  if(matches.length!==1)return;
+  if(matches.length!==1){
+    setStatus(matches.length?"Multiple open transfers match this seal. Contact a Supervisor.":"No open incoming transfer found for this seal at your location.",matches.length?"var(--danger-color)":"var(--danger-color)");
+    return;
+  }
   const transfer=matches[0];
   document.getElementById("transferFromLocation").value=transfer.fromLocation||"";
   document.getElementById("transferToLocation").value=transfer.toLocation||"";
+  if(dispatch&&!dispatch.value){
+    dispatch.value="Receiving";
+    updateScannerVisibility();
+  }
   if(transfer.boxType==="Boxes"||transfer.boxType==="Pallets")document.getElementById("boxType").value=transfer.boxType;
   const quantity=String(transfer.boxCount||"").trim().match(/^(\d+(?:\.\d+)?)\s*(boxes?|pallets?)?$/i);
+  let quantityFound=false;
   if(quantity){
     document.getElementById("boxCount").value=quantity[1];
     if(quantity[2])document.getElementById("boxType").value=/pallet/i.test(quantity[2])?"Pallets":"Boxes";
+    quantityFound=true;
   }
+  setStatus(quantityFound
+    ?"Incoming transfer found. Receiving selected; From, To, and quantity filled."
+    :"Incoming transfer found and route filled. Quantity is missing from this transfer record.",
+    quantityFound?"var(--success-color)":"var(--text-muted)");
 };
 const entryFormForTransfers=document.getElementById("entryForm");
 if(entryFormForTransfers){
