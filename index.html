@@ -2049,9 +2049,31 @@ function toggleCustomDockInput(val){const dCust=document.getElementById('dockNum
 window.toggleCustomDockInput=toggleCustomDockInput;
 function checkDockAvailabilityInstant(val){if(!val||val==='Others')return;let cleanVal=String(val).replace(/[^0-9]/g,'').trim();if(!cleanVal)return;const isDockOccupied=globalLogsCache.some(r=>!r.checkOutTime&&String(r.dockNumber).trim()===cleanVal);const selectEl=document.getElementById('dockNumber');const customEl=document.getElementById('dockNumberCustom');if(isDockOccupied){alert(currentLang==='ar'?`⚠️ تنبيه: الرصيف رقم (${cleanVal}) مستخدم حالياً من قبل شاحنة أخرى بالداخل. يرجى اختيار رصيف آخر.`:`⚠️ Dock Occupied: Dock ${cleanVal} is currently occupied by an active truck inside the facility. Please pick an open dock.`);if(selectEl){selectEl.value="";if(selectEl.setCustomValidity)selectEl.setCustomValidity(currentLang==='ar'?'الرصيف مستخدم حالياً':'Dock Occupied');}if(customEl){customEl.value="";if(customEl.setCustomValidity)customEl.setCustomValidity(currentLang==='ar'?'الرصيف مستخدم حالياً':'Dock Occupied');}}else{if(selectEl&&selectEl.setCustomValidity)selectEl.setCustomValidity('');if(customEl&&customEl.setCustomValidity)customEl.setCustomValidity('');}}
 window.checkDockAvailabilityInstant=checkDockAvailabilityInstant;
-function handlePurposeChange(selectEl){const dCust=document.getElementById('directionCustom');if(dCust)dCust.style.display=(selectEl.value==='Others')?'block':'none';const transfer=document.getElementById('internalTransferLocations');const isTransfer=selectEl.value==="ST CFCs - نقل بضائع بين مستودعات نون";if(transfer)transfer.style.display=isTransfer?"grid":"none";["transferFromLocation","transferToLocation"].forEach(id=>{const field=document.getElementById(id);if(field)field.required=isTransfer;});const dispatch=document.getElementById("dispatchSelect");const needsCheckInSeal=isTransfer&&dispatch&&dispatch.value==="Receiving";const seal=document.getElementById("sealNumber");if(seal){seal.required=needsCheckInSeal;if(isTransfer&&!needsCheckInSeal)seal.value="";if(!isTransfer)seal.value="--";}const sealContainer=document.getElementById("sealNumberContainer");if(sealContainer)sealContainer.style.display=needsCheckInSeal?"block":"none";updateScannerVisibility();if(window.lookupInternalTransferBySeal)window.lookupInternalTransferBySeal(seal?seal.value:"");}
+function syncInternalTransferFromLocation(){
+  const from=document.getElementById("transferFromLocation");
+  const direction=document.getElementById("direction");
+  const dispatch=document.getElementById("dispatchSelect");
+  if(!from)return;
+  const isTransfer=direction&&direction.value==="ST CFCs - نقل بضائع بين مستودعات نون";
+  if(!isTransfer){
+    from.disabled=false;
+    from.value="";
+    return;
+  }
+  const knownLocation=["RUH01","RUH07","JED01","JED BK"].includes(loginSelectedLocation);
+  if(userRole==="guard"&&knownLocation&&dispatch&&dispatch.value==="Dispatching"){
+    from.value=loginSelectedLocation;
+    from.disabled=true;
+  }else if(dispatch&&dispatch.value==="Receiving"){
+    from.value="";
+    from.disabled=false;
+  }else{
+    from.disabled=false;
+  }
+}
+function handlePurposeChange(selectEl){const dCust=document.getElementById('directionCustom');if(dCust)dCust.style.display=(selectEl.value==='Others')?'block':'none';const transfer=document.getElementById('internalTransferLocations');const isTransfer=selectEl.value==="ST CFCs - نقل بضائع بين مستودعات نون";if(transfer)transfer.style.display=isTransfer?"grid":"none";["transferFromLocation","transferToLocation"].forEach(id=>{const field=document.getElementById(id);if(field)field.required=isTransfer;});syncInternalTransferFromLocation();const dispatch=document.getElementById("dispatchSelect");const needsCheckInSeal=isTransfer&&dispatch&&dispatch.value==="Receiving";const seal=document.getElementById("sealNumber");if(seal){seal.required=needsCheckInSeal;if(isTransfer&&!needsCheckInSeal)seal.value="";if(!isTransfer)seal.value="--";}const sealContainer=document.getElementById("sealNumberContainer");if(sealContainer)sealContainer.style.display=needsCheckInSeal?"block":"none";updateScannerVisibility();if(window.lookupInternalTransferBySeal)window.lookupInternalTransferBySeal(seal?seal.value:"");}
 window.handlePurposeChange=handlePurposeChange;
-function handleDispatchChange(selectEl){const isTransfer=document.getElementById("direction")?.value==="ST CFCs - نقل بضائع بين مستودعات نون";const needsCheckInSeal=isTransfer&&selectEl.value==="Receiving";const sealCont=document.getElementById('sealNumberContainer');if(sealCont)sealCont.style.display=needsCheckInSeal?'block':'none';const seal=document.getElementById("sealNumber");if(seal){seal.required=needsCheckInSeal;if(isTransfer&&!needsCheckInSeal)seal.value="";if(!isTransfer)seal.value="--";}updateScannerVisibility();if(window.lookupInternalTransferBySeal)window.lookupInternalTransferBySeal(seal?seal.value:"");}
+function handleDispatchChange(selectEl){const isTransfer=document.getElementById("direction")?.value==="ST CFCs - نقل بضائع بين مستودعات نون";syncInternalTransferFromLocation();const needsCheckInSeal=isTransfer&&selectEl.value==="Receiving";const sealCont=document.getElementById('sealNumberContainer');if(sealCont)sealCont.style.display=needsCheckInSeal?'block':'none';const seal=document.getElementById("sealNumber");if(seal){seal.required=needsCheckInSeal;if(isTransfer&&!needsCheckInSeal)seal.value="";if(!isTransfer)seal.value="--";}updateScannerVisibility();if(window.lookupInternalTransferBySeal)window.lookupInternalTransferBySeal(seal?seal.value:"");}
 window.handleDispatchChange=handleDispatchChange;
 function updateScannerVisibility(){const isNew=window.currentDriverMode==='new'||window.currentDriverMode==='codriver';const dispSel=document.getElementById('dispatchSelect');const isReceiving=dispSel&&dispSel.value==='Receiving';const direction=document.getElementById('direction');const isTransfer=direction&&direction.value==='ST CFCs - نقل بضائع بين مستودعات نون';const deferTransferPhoto=isTransfer&&dispSel&&dispSel.value==='Dispatching';const topScanners=document.getElementById('topScannersRow');const topDriver=document.getElementById('scanBoxDriverTop');const topIqama=document.getElementById('scanBoxIqamaTop');const bottomScanners=document.getElementById('bottomScannersRow');const bottomDriver=document.getElementById('bottomScanBoxDriver');const bottomItem=document.getElementById('bottomScanBoxItem');if(isNew){if(topScanners){topScanners.style.display='grid';topScanners.style.gridTemplateColumns=deferTransferPhoto?'1fr':'repeat(2, 1fr)';}if(topDriver)topDriver.style.display=deferTransferPhoto?'none':'block';if(topIqama)topIqama.style.display='block';if(bottomScanners){bottomScanners.style.display=isReceiving?'grid':'none';bottomScanners.style.gridTemplateColumns='1fr';}if(bottomDriver)bottomDriver.style.display='none';if(bottomItem)bottomItem.style.display=isReceiving?'block':'none';}else{if(topScanners)topScanners.style.display='none';if(bottomScanners){bottomScanners.style.display=isReceiving?'grid':'none';bottomScanners.style.gridTemplateColumns=isReceiving?'repeat(2, 1fr)':'1fr';}if(bottomDriver)bottomDriver.style.display=isReceiving?'block':'none';if(bottomItem)bottomItem.style.display=isReceiving?'block':'none';}}
 function setDriverMode(mode,btn){window.currentDriverMode=mode;const container=document.querySelector('.toggle-container');if(container){container.querySelectorAll('.toggle-btn').forEach(b=>{b.style.background='transparent';b.style.color='var(--text-muted)';b.classList.remove('active');});}btn.style.background='var(--accent-color)';btn.style.color='#000';btn.classList.add('active');const lookup=document.getElementById('driverLookupGroup');const plateCont=document.getElementById('plateNumberContainer');const selBox=document.getElementById('selectedDriverBox');const reqFields=['driverName','iqamaNumber','plateNumberDigits','plateNumberLetters'];document.querySelectorAll('#entryForm input').forEach(input=>{if(input.setCustomValidity)input.setCustomValidity('');});if(mode==='existing'){if(lookup)lookup.style.display='block';document.getElementById('driverSearchBox').required=true;document.querySelectorAll('.new-driver-field').forEach(f=>f.style.display='none');reqFields.forEach(id=>{const el=document.getElementById(id);if(el)el.required=false;});if(window.selectedDriverProfile&&selBox)selBox.classList.add('active');}else if(mode==='codriver'){if(lookup)lookup.style.display='block';if(selBox)selBox.classList.remove('active');document.getElementById('driverSearchBox').required=true;document.querySelectorAll('.new-driver-field').forEach(f=>f.style.display='block');if(plateCont)plateCont.style.display='none';reqFields.forEach(id=>{const el=document.getElementById(id);if(el)el.required=true;});document.getElementById('plateNumberDigits').required=false;document.getElementById('plateNumberLetters').required=false;}else{if(lookup)lookup.style.display='none';if(selBox)selBox.classList.remove('active');document.getElementById('driverSearchBox').required=false;document.querySelectorAll('.new-driver-field').forEach(f=>f.style.display='block');if(plateCont)plateCont.style.display='block';reqFields.forEach(id=>{const el=document.getElementById(id);if(el)el.required=true;});}updateScannerVisibility();}
@@ -2424,7 +2446,7 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.6";
+const CURRENT_APP_VERSION="10.7";
 function checkForNewCode(){if(document.visibilityState==="hidden"||window.updateCheckInProgress||Date.now()-(window.lastUpdateCheck||0)<600000)return;window.updateCheckInProgress=true;fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{window.lastUpdateCheck=Date.now();const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{}).finally(()=>{window.updateCheckInProgress=false;});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
@@ -3401,6 +3423,11 @@ window.lookupInternalTransferBySeal=function(value){
     setStatus("Enter the seal at Dispatching checkout with the truck picture.","var(--text-muted)");
     return;
   }
+  const fromField=document.getElementById("transferFromLocation");
+  if(dispatch&&dispatch.value==="Receiving"){
+    fromField.value="";
+    fromField.disabled=false;
+  }
   const seal=normalizeTransferSeal(value);
   if(!seal){setStatus("Enter a seal number to check for an incoming transfer.","var(--text-muted)");return;}
   if(!window.hasFetchedLogs){setStatus("Checking transfer history...","var(--text-muted)");return;}
@@ -3426,7 +3453,8 @@ window.lookupInternalTransferBySeal=function(value){
     return;
   }
   const transfer=matches[0];
-  document.getElementById("transferFromLocation").value=transfer.fromLocation||"";
+  fromField.value=transfer.fromLocation||"";
+  fromField.disabled=userRole==="guard";
   document.getElementById("transferToLocation").value=transfer.toLocation||"";
   if(dispatch&&!dispatch.value){
     dispatch.value="Receiving";
