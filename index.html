@@ -872,8 +872,8 @@ body.supervisor-mode #view-active-trucks td:last-child{display:none!important}
 </select>
 <input type="text" id="directionCustom" class="input-box-styled" placeholder="Please specify purpose..." style="display:none;margin-top:0.75rem" autocomplete="off">
 </div>
-<div class="form-group" id="sealNumberContainer" style="display:none;grid-column:1 / -1"><label class="badge-style" style="color:var(--accent-color)" data-i18n="Seal/Transaction">Seal/Transaction</label><input type="text" id="sealNumber" class="input-box-styled" data-i18n="Seal/Transaction" placeholder="Scan or enter seal / transaction number" style="border-color:rgba(231,201,138,0.42)" autocomplete="off" oninput="window.lookupInternalTransferBySeal(this.value)"><small id="transferLookupStatus" role="status" aria-live="polite"></small></div>
 <div class="form-group" style="grid-column:1 / -1"><label class="badge-style" data-i18n="Dispatching / Receiving *">Dispatching / Receiving *</label><select id="dispatchSelect" class="input-box-styled" required onchange="handleDispatchChange(this)"><option value="" data-i18n="Select...">Select...</option><option value="Dispatching" data-i18n="Dispatching">Dispatching</option><option value="Receiving" data-i18n="Receiving">Receiving</option></select></div>
+<div class="form-group" id="sealNumberContainer" style="display:none;grid-column:1 / -1"><label class="badge-style" style="color:var(--accent-color)" data-i18n="Seal/Transaction">Seal/Transaction</label><input type="text" id="sealNumber" class="input-box-styled" data-i18n="Seal/Transaction" placeholder="Scan or enter seal / transaction number" style="border-color:rgba(231,201,138,0.42)" autocomplete="off" oninput="window.lookupInternalTransferBySeal(this.value)"><small id="transferLookupStatus" role="status" aria-live="polite"></small></div>
 <div id="internalTransferLocations" style="display:none;grid-column:1 / -1;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.75rem">
 <div class="form-group">
 <label class="badge-style" for="transferFromLocation">From *</label>
@@ -1421,6 +1421,7 @@ window.renderPhotoAudit=function(){
     return (values[searchField]||values.all).some(value=>String(value||"").toLocaleLowerCase().includes(query));
   };
   const dateMatches=value=>{
+    if(range==="all")return Boolean(value);
     if(range==="monthly"||range==="1year"){
       const date=parseFlexibleDate(value);
       if(isNaN(date.getTime())||date>now)return false;
@@ -1431,13 +1432,15 @@ window.renderPhotoAudit=function(){
     }
     return isDateInRange(value,range,now,fromDate,toDate);
   };
-  const filtered=logs.filter(record=>{
-    if(!matchesSearch(record))return false;
-    if(autoMode){
-      return String(record.sealNumber||"").trim().toLocaleUpperCase()==="AUTO-CHECKOUT"&&dateMatches(record.checkOutTime);
-    }
-    return dateMatches(record.checkInTime);
-  });
+  const filtered=!query&&range==="all"&&!autoMode
+    ?logs.filter(record=>Boolean(record.checkInTime))
+    :logs.filter(record=>{
+      if(!matchesSearch(record))return false;
+      if(autoMode){
+        return String(record.sealNumber||"").trim().toLocaleUpperCase()==="AUTO-CHECKOUT"&&dateMatches(record.checkOutTime);
+      }
+      return dateMatches(record.checkInTime);
+    });
   const pageSize=window.auditState.pageSize;
   const pageCount=Math.max(1,Math.ceil(filtered.length/pageSize));
   window.auditState.page=Math.min(window.auditState.page,pageCount-1);
@@ -1625,7 +1628,13 @@ switchLoginMode=function(mode,btn){
   }
 };
 window.switchLoginMode=switchLoginMode;
-const authorizedGuardEmails=new Set(Array.from({length:14},(_,index)=>`ruh01dock.security${index+1}@noon.com`).concat(["fsbutt@noon.com","mmaali@noon.com"]));
+const standardGuardEmails=new Set(Array.from({length:14},(_,index)=>`ruh01dock.security${index+1}@noon.com`).concat(["fsbutt@noon.com","mmaali@noon.com"]));
+const authorizedGuardEmailsByLocation={
+  RUH01:standardGuardEmails,
+  RUH07:new Set(["rfc7.securitydesk@noon.com","fsbutt@noon.com","mmaali@noon.com"]),
+  JED01:standardGuardEmails,
+  "JED BK":standardGuardEmails
+};
 window.handleLoginLocationChange=function(location){
   loginSelectedLocation=String(location||"").trim();
   loginSelectedDocks=[];
@@ -1640,8 +1649,9 @@ window.guardLoginError=function(name,email,noonId,assignedDocks,location){
   if(!String(noonId||"").trim())return "Please enter your Noon ID.";
   const normalizedEmail=String(email||"").trim().toLowerCase();
   if(!normalizedEmail)return "Please enter your Noon email.";
-  if(!authorizedGuardEmails.has(normalizedEmail))return "This email is not authorized for guard login.";
-  if(!["RUH01","RUH07","JED01","JED BK"].includes(String(location||loginSelectedLocation||"").trim()))return "Please select your Location before choosing Assigned Docks.";
+  const selectedLocation=String(location||loginSelectedLocation||"").trim();
+  if(!authorizedGuardEmailsByLocation[selectedLocation])return "Please select your Location before choosing Assigned Docks.";
+  if(!authorizedGuardEmailsByLocation[selectedLocation].has(normalizedEmail))return "This email is not authorized for guard login.";
   if(!Array.isArray(assignedDocks)||assignedDocks.length===0)return "Please select at least one assigned dock.";
   return "";
 };
@@ -2011,7 +2021,7 @@ window.confirmHandover=async function(){
   const btn=document.getElementById('btnConfirmHandover');
   btn.disabled=true;btn.innerText="⏳...";
   try{
-    const accessResponse=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'checkGuardAccess',securityName:newName,securityId:newId,email:loggedInUser.email})});
+    const accessResponse=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'checkGuardAccess',securityName:newName,securityId:newId,email:loggedInUser.email,location:loginSelectedLocation})});
     const access=await accessResponse.json();
     if(access.status!=="success"||!access.active)throw new Error(access.message||"The incoming guard is not Active in the roster. Ask a Supervisor or Admin to add and activate the guard.");
     const payload={action:'handover',assignedDocks:loginSelectedDocks,newGuardName:newName,newGuardId:newId};
@@ -2243,7 +2253,7 @@ function compileSecurityRegistryCards(){
     }else editCell.textContent="—";
     const statusCell=document.createElement("td");
     const isActive=String(guard.status||"Active").toLowerCase()!=="inactive";
-    if(userRole==="supervisor"){
+    if(userRole==="supervisor"||userRole==="admin"){
       const status=document.createElement("select");status.className="input-box-styled";status.setAttribute("aria-label",`Status for ${guard.securityName}`);
       [["Active","Active"],["Inactive","Inactive"]].forEach(([value,label])=>status.add(new Option(label,value)));
       status.value=isActive?"Active":"Inactive";
@@ -2251,7 +2261,16 @@ function compileSecurityRegistryCards(){
       status.addEventListener("change",async()=>{
         const previous=isActive?"Active":"Inactive";status.disabled=true;
         try{
-          await window.supervisorRequest("setGuardStatus",{securityId:guard.securityId,status:status.value});
+          if(userRole==="supervisor"){
+            await window.supervisorRequest("setGuardStatus",{securityId:guard.securityId,status:status.value});
+          }else{
+            const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({
+              action:"setGuardStatus",userRole:"admin",securityId:guard.securityId,status:status.value,
+              adminName:loggedInUser.name,adminEmail:loggedInUser.email
+            })});
+            const result=await response.json();
+            if(result.status!=="success")throw new Error(result.message||"Unable to update guard status.");
+          }
           guard.status=status.value;compileSecurityRegistryCards();renderSupervisorDutyStatus();
         }catch(error){status.value=previous;status.disabled=false;alert(error.message);}
       });
@@ -2450,7 +2469,7 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.10";
+const CURRENT_APP_VERSION="10.11";
 function checkForNewCode(){if(document.visibilityState==="hidden"||window.updateCheckInProgress||Date.now()-(window.lastUpdateCheck||0)<600000)return;window.updateCheckInProgress=true;fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{window.lastUpdateCheck=Date.now();const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{}).finally(()=>{window.updateCheckInProgress=false;});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
