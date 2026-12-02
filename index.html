@@ -872,6 +872,7 @@ body.supervisor-mode #view-active-trucks td:last-child{display:none!important}
 </select>
 <input type="text" id="directionCustom" class="input-box-styled" placeholder="Please specify purpose..." style="display:none;margin-top:0.75rem" autocomplete="off">
 </div>
+<div class="form-group" id="sealNumberContainer" style="display:none;grid-column:1 / -1"><label class="badge-style" style="color:var(--accent-color)" data-i18n="Seal/Transaction">Seal/Transaction</label><input type="text" id="sealNumber" class="input-box-styled" data-i18n="Seal/Transaction" placeholder="Scan or enter seal / transaction number" style="border-color:rgba(231,201,138,0.42)" autocomplete="off" oninput="window.lookupInternalTransferBySeal(this.value)"></div>
 <div id="internalTransferLocations" style="display:none;grid-column:1 / -1;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.75rem">
 <div class="form-group">
 <label class="badge-style" for="transferFromLocation">From *</label>
@@ -909,7 +910,6 @@ body.supervisor-mode #view-active-trucks td:last-child{display:none!important}
 <input type="number" id="boxCount" class="input-box-styled" placeholder="Enter quantity" min="0" autocomplete="off" style="width:65%">
 </div>
 </div>
-<div class="form-group" id="sealNumberContainer" style="display:none;grid-column:1 / -1"><label class="badge-style" style="color:var(--accent-color)" data-i18n="Seal/Transaction">Seal/Transaction</label><input type="text" id="sealNumber" class="input-box-styled" data-i18n="Seal/Transaction" placeholder="Enter seal or transaction number" style="border-color:rgba(231,201,138,0.42)" autocomplete="off"></div>
 </div>
 <button type="submit" class="submit-btn-global" data-i18n="Check In Truck">Check In Truck</button>
 </form>
@@ -1676,7 +1676,7 @@ document.addEventListener("click",event=>{
   }
 },true);
 window.supervisorToken="";
-window.guardRosterLoaded=false;
+window.guardRosterLoaded=securityRegistryList.length>0;
 window.guardRosterRequest=null;
 async function supervisorRequest(action,data={}){
   const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action,...data,supervisorToken:window.supervisorToken})});
@@ -1970,6 +1970,8 @@ window.fetch=function(input,init){
     if(userRole==="supervisor"&&(payload.action==="getLogs"||payload.action==="getGuardRoster"||payload.action==="editGuard"||payload.action==="deleteGuard")){
       init={...init,body:JSON.stringify({...payload,supervisorToken:window.supervisorToken})};
       if(payload.action==="getLogs"||payload.action==="getGuardRoster")init={...init,body:JSON.stringify({...payload,supervisorToken:window.supervisorToken,userRole:"supervisor"})};
+    }else if(userRole==="guard"&&payload.action==="getLogs"){
+      init={...init,body:JSON.stringify({...payload,userRole:"guard",location:loginSelectedLocation})};
     }else if(userRole==="guard"&&["checkin","checkout","extend","handover"].includes(payload.action)){
       const location=loginSelectedLocation||"";
       const transferFields=payload.action==="checkin"?{
@@ -2031,9 +2033,9 @@ function toggleCustomDockInput(val){const dCust=document.getElementById('dockNum
 window.toggleCustomDockInput=toggleCustomDockInput;
 function checkDockAvailabilityInstant(val){if(!val||val==='Others')return;let cleanVal=String(val).replace(/[^0-9]/g,'').trim();if(!cleanVal)return;const isDockOccupied=globalLogsCache.some(r=>!r.checkOutTime&&String(r.dockNumber).trim()===cleanVal);const selectEl=document.getElementById('dockNumber');const customEl=document.getElementById('dockNumberCustom');if(isDockOccupied){alert(currentLang==='ar'?`⚠️ تنبيه: الرصيف رقم (${cleanVal}) مستخدم حالياً من قبل شاحنة أخرى بالداخل. يرجى اختيار رصيف آخر.`:`⚠️ Dock Occupied: Dock ${cleanVal} is currently occupied by an active truck inside the facility. Please pick an open dock.`);if(selectEl){selectEl.value="";if(selectEl.setCustomValidity)selectEl.setCustomValidity(currentLang==='ar'?'الرصيف مستخدم حالياً':'Dock Occupied');}if(customEl){customEl.value="";if(customEl.setCustomValidity)customEl.setCustomValidity(currentLang==='ar'?'الرصيف مستخدم حالياً':'Dock Occupied');}}else{if(selectEl&&selectEl.setCustomValidity)selectEl.setCustomValidity('');if(customEl&&customEl.setCustomValidity)customEl.setCustomValidity('');}}
 window.checkDockAvailabilityInstant=checkDockAvailabilityInstant;
-function handlePurposeChange(selectEl){const dCust=document.getElementById('directionCustom');if(dCust)dCust.style.display=(selectEl.value==='Others')?'block':'none';const transfer=document.getElementById('internalTransferLocations');const isTransfer=selectEl.value==="ST CFCs - نقل بضائع بين مستودعات نون";if(transfer)transfer.style.display=isTransfer?"grid":"none";["transferFromLocation","transferToLocation"].forEach(id=>{const field=document.getElementById(id);if(field)field.required=isTransfer;});const seal=document.getElementById("sealNumber");if(seal)seal.required=isTransfer;const sealContainer=document.getElementById("sealNumberContainer");const dispatch=document.getElementById("dispatchSelect");if(sealContainer)sealContainer.style.display=(isTransfer||(dispatch&&dispatch.value==="Dispatching"))?"block":"none";updateScannerVisibility();}
+function handlePurposeChange(selectEl){const dCust=document.getElementById('directionCustom');if(dCust)dCust.style.display=(selectEl.value==='Others')?'block':'none';const transfer=document.getElementById('internalTransferLocations');const isTransfer=selectEl.value==="ST CFCs - نقل بضائع بين مستودعات نون";if(transfer)transfer.style.display=isTransfer?"grid":"none";["transferFromLocation","transferToLocation"].forEach(id=>{const field=document.getElementById(id);if(field)field.required=isTransfer;});const seal=document.getElementById("sealNumber");if(seal)seal.required=isTransfer;const sealContainer=document.getElementById("sealNumberContainer");const dispatch=document.getElementById("dispatchSelect");if(sealContainer)sealContainer.style.display=(isTransfer||(dispatch&&dispatch.value==="Dispatching"))?"block":"none";updateScannerVisibility();if(window.lookupInternalTransferBySeal)window.lookupInternalTransferBySeal(seal?seal.value:"");}
 window.handlePurposeChange=handlePurposeChange;
-function handleDispatchChange(selectEl){const isTransfer=document.getElementById("direction")?.value==="ST CFCs - نقل بضائع بين مستودعات نون";const sealCont=document.getElementById('sealNumberContainer');if(sealCont)sealCont.style.display=(selectEl.value==='Dispatching'||isTransfer)?'block':'none';const seal=document.getElementById("sealNumber");if(seal)seal.required=isTransfer;updateScannerVisibility();}
+function handleDispatchChange(selectEl){const isTransfer=document.getElementById("direction")?.value==="ST CFCs - نقل بضائع بين مستودعات نون";const sealCont=document.getElementById('sealNumberContainer');if(sealCont)sealCont.style.display=(selectEl.value==='Dispatching'||isTransfer)?'block':'none';const seal=document.getElementById("sealNumber");if(seal)seal.required=isTransfer;updateScannerVisibility();if(window.lookupInternalTransferBySeal)window.lookupInternalTransferBySeal(seal?seal.value:"");}
 window.handleDispatchChange=handleDispatchChange;
 function updateScannerVisibility(){const isNew=window.currentDriverMode==='new'||window.currentDriverMode==='codriver';const dispSel=document.getElementById('dispatchSelect');const isReceiving=dispSel&&dispSel.value==='Receiving';const direction=document.getElementById('direction');const isTransfer=direction&&direction.value==='ST CFCs - نقل بضائع بين مستودعات نون';const needsTruckPhoto=isReceiving||(isTransfer&&dispSel&&dispSel.value==='Dispatching');const topScanners=document.getElementById('topScannersRow');const bottomScanners=document.getElementById('bottomScannersRow');const bottomDriver=document.getElementById('bottomScanBoxDriver');const bottomItem=document.getElementById('bottomScanBoxItem');if(isNew){if(topScanners)topScanners.style.display='grid';if(bottomScanners){bottomScanners.style.display=isReceiving?'grid':'none';bottomScanners.style.gridTemplateColumns='1fr';}if(bottomDriver)bottomDriver.style.display='none';if(bottomItem)bottomItem.style.display=isReceiving?'block':'none';}else{if(topScanners)topScanners.style.display='none';if(bottomScanners){bottomScanners.style.display=needsTruckPhoto?'grid':'none';bottomScanners.style.gridTemplateColumns=isReceiving?'repeat(2, 1fr)':'1fr';}if(bottomDriver)bottomDriver.style.display=needsTruckPhoto?'block':'none';if(bottomItem)bottomItem.style.display=isReceiving?'block':'none';}}
 function setDriverMode(mode,btn){window.currentDriverMode=mode;const container=document.querySelector('.toggle-container');if(container){container.querySelectorAll('.toggle-btn').forEach(b=>{b.style.background='transparent';b.style.color='var(--text-muted)';b.classList.remove('active');});}btn.style.background='var(--accent-color)';btn.style.color='#000';btn.classList.add('active');const lookup=document.getElementById('driverLookupGroup');const plateCont=document.getElementById('plateNumberContainer');const selBox=document.getElementById('selectedDriverBox');const reqFields=['driverName','iqamaNumber','plateNumberDigits','plateNumberLetters'];document.querySelectorAll('#entryForm input').forEach(input=>{if(input.setCustomValidity)input.setCustomValidity('');});if(mode==='existing'){if(lookup)lookup.style.display='block';document.getElementById('driverSearchBox').required=true;document.querySelectorAll('.new-driver-field').forEach(f=>f.style.display='none');reqFields.forEach(id=>{const el=document.getElementById(id);if(el)el.required=false;});if(window.selectedDriverProfile&&selBox)selBox.classList.add('active');}else if(mode==='codriver'){if(lookup)lookup.style.display='block';if(selBox)selBox.classList.remove('active');document.getElementById('driverSearchBox').required=true;document.querySelectorAll('.new-driver-field').forEach(f=>f.style.display='block');if(plateCont)plateCont.style.display='none';reqFields.forEach(id=>{const el=document.getElementById(id);if(el)el.required=true;});document.getElementById('plateNumberDigits').required=false;document.getElementById('plateNumberLetters').required=false;}else{if(lookup)lookup.style.display='none';if(selBox)selBox.classList.remove('active');document.getElementById('driverSearchBox').required=false;document.querySelectorAll('.new-driver-field').forEach(f=>f.style.display='block');if(plateCont)plateCont.style.display='block';reqFields.forEach(id=>{const el=document.getElementById(id);if(el)el.required=true;});}updateScannerVisibility();}
@@ -2792,7 +2794,10 @@ window.switchView=function(viewId,element){
   if(viewId==="security"&&userRole!=="admin"&&userRole!=="supervisor"){alert("Guard List access is restricted.");return;}
   if(viewId==="photo-audit"&&userRole!=="admin"&&userRole!=="supervisor"){alert("Audit access is restricted.");return;}
   previousSwitchView(viewId,element);
-  if(viewId==="security")window.loadGuardRoster();
+  if(viewId==="security"){
+    if(window.guardRosterLoaded)window.compileSecurityRegistryCards();
+    window.loadGuardRoster();
+  }
   if(viewId==="active-trucks")updateOverdueTruckRows();
   if(viewId==="active-trucks"&&userRole==="supervisor")document.body.classList.add("supervisor-mode");
   if(viewId==="photo-audit"&&userRole==="supervisor")window.loadSupervisorPhotoAudit();
@@ -3144,7 +3149,11 @@ function updateOverdueTruckRows(){
 }
 setInterval(updateOverdueTruckRows,15000);
 const baseCompileSecurityRegistryCards=compileSecurityRegistryCards;
+window.lastRenderedGuardRosterSignature=null;
 compileSecurityRegistryCards=function(){
+  const signature=JSON.stringify(securityRegistryList);
+  if(signature===window.lastRenderedGuardRosterSignature)return;
+  window.lastRenderedGuardRosterSignature=signature;
   baseCompileSecurityRegistryCards();
 };
 window.compileSecurityRegistryCards=compileSecurityRegistryCards;
@@ -3206,9 +3215,40 @@ window.handleLogsResponse=function(payload){
   const logs=(payload.logs||[]).map(log=>log.location?log:{...log,location:selectedLocation}).filter(log=>{
     const recordLocation=String(log.location||"").trim();
     return recordLocation===selectedLocation||
-      (log.recordType==="transfer"&&log.transferStatus==="Received"&&String(log.toLocation||"").trim()===selectedLocation);
+      (log.recordType==="transfer"&&String(log.toLocation||"").trim()===selectedLocation&&
+        ["in transit","received"].includes(String(log.transferStatus||"").trim().toLowerCase()));
   });
   previousHandleLogsResponse({...payload,logs:logs});
+  if(document.getElementById("dispatchSelect")?.value==="Receiving"&&
+     document.getElementById("direction")?.value==="ST CFCs - نقل بضائع بين مستودعات نون"){
+    window.lookupInternalTransferBySeal(document.getElementById("sealNumber").value);
+  }
+};
+function normalizeTransferSeal(value){
+  let seal=String(value===undefined||value===null?"":value).trim().replace(/\s+/g,"").toLowerCase();
+  if(/^[\d,]+$/.test(seal))seal=seal.replace(/,/g,"");
+  return /^\d+$/.test(seal)?seal.replace(/^0+(?=\d)/,""):seal;
+}
+window.lookupInternalTransferBySeal=function(value){
+  if(document.getElementById("dispatchSelect").value!=="Receiving"||
+     document.getElementById("direction").value!=="ST CFCs - نقل بضائع بين مستودعات نون")return;
+  const seal=normalizeTransferSeal(value);
+  if(!seal)return;
+  const matches=globalLogsCache.filter(log=>
+    log.recordType==="transfer"&&String(log.transferStatus||"").trim().toLowerCase()==="in transit"&&
+    String(log.toLocation||"").trim()===loginSelectedLocation&&
+    normalizeTransferSeal(log.sealNumber)===seal
+  );
+  if(matches.length!==1)return;
+  const transfer=matches[0];
+  document.getElementById("transferFromLocation").value=transfer.fromLocation||"";
+  document.getElementById("transferToLocation").value=transfer.toLocation||"";
+  if(transfer.boxType==="Boxes"||transfer.boxType==="Pallets")document.getElementById("boxType").value=transfer.boxType;
+  const quantity=String(transfer.boxCount||"").trim().match(/^(\d+(?:\.\d+)?)\s*(boxes?|pallets?)?$/i);
+  if(quantity){
+    document.getElementById("boxCount").value=quantity[1];
+    if(quantity[2])document.getElementById("boxType").value=/pallet/i.test(quantity[2])?"Pallets":"Boxes";
+  }
 };
 const entryFormForTransfers=document.getElementById("entryForm");
 if(entryFormForTransfers){
@@ -3283,7 +3323,8 @@ async function submitInternalTransfer(dispatchType){
     dockNumber:dockNumber,direction:"ST CFCs - نقل بضائع بين مستودعات نون",dispatchType:dispatchType,
     fromLocation:fromLocation,toLocation:toLocation,sealNumber:sealNumber,
     noonEmployeeId:document.getElementById("noonEmployeeId").value||"N/A",
-    boxCount:document.getElementById("boxCount").value||"0",
+    boxCount:(document.getElementById("boxCount").value||"0")+" "+document.getElementById("boxType").value,
+    boxType:document.getElementById("boxType").value,
     truckPhoto:temporaryCapturedImage||"",itemPhoto:temporaryCapturedItemImage||"",
     iqamaPhoto:temporaryCapturedIqamaImage||"",checkInTime:new Date().toISOString(),
     location:loginSelectedLocation
@@ -3312,7 +3353,7 @@ async function submitInternalTransfer(dispatchType){
   }finally{unlock();}
 }
 document.addEventListener("DOMContentLoaded",()=>{
-  if(!window.guardRosterLoaded)window.loadGuardRoster();
+  window.loadGuardRoster();
 });
 translations["Brightness"]="السطوع";
 translations["Supervisor"]="مشرف";
