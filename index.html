@@ -1353,6 +1353,7 @@ try{
 }
 window.globalSystemLogs=[];
 window.hasFetchedLogs=false;
+window.logsRefreshVersion=0;
 window.isSavingEdit=false;
 window.syncLockUntil=0;
 window.isCheckInLocked=false;
@@ -2259,11 +2260,13 @@ if(btnConfirmSignOut){
         });
         const result=await response.json();
         if(!response.ok||result.status!=="success")throw new Error(result.message||"Unable to check out this transfer.");
+        window.logsRefreshVersion++;
         const now=new Date().toISOString();
         const match=globalLogsCache.find(log=>
           log.recordType==="transfer"&&normalizeVehiclePlate(log.plateNumber)===normalizeVehiclePlate(context.plateNumber)&&!log.checkOutTime
         );
         if(match){
+          clearRecentTransferSave(match);
           match.checkOutTime=now;
           if(isDispatchingTransfer){
             if(seal)match.sealNumber=seal;
@@ -2272,7 +2275,6 @@ if(btnConfirmSignOut){
             match.receivingCheckOut=now;
             match.transferStatus="Received";
           }
-          clearRecentTransferSave(match);
         }
         if(result.photoSavePending){
           const transferForPhotos=match||globalLogsCache.find(log=>
@@ -2323,7 +2325,23 @@ if(btnConfirmSignOut){
     }
   });
 }
-let isFetchingLogs=false;function fetchLogs(){if(document.visibilityState==="hidden"||window.pendingTransferSave||window.pendingTransferCheckout||Date.now()<window.syncLockUntil)return;if(isFetchingLogs||window.isSavingEdit)return;isFetchingLogs=true;fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'getLogs'})}).then(response=>response.json()).then(data=>{isFetchingLogs=false;if(document.visibilityState==="hidden"||window.pendingTransferSave||window.pendingTransferCheckout||Date.now()<window.syncLockUntil)return;if(data.status==='error'){console.error(data.message);return;}if(typeof window.handleLogsResponse==='function')window.handleLogsResponse(data);}).catch(err=>{isFetchingLogs=false;console.error(err);});}
+let isFetchingLogs=false;
+function fetchLogs(){
+  if(document.visibilityState==="hidden"||window.pendingTransferSave||window.pendingTransferCheckout||Date.now()<window.syncLockUntil)return;
+  if(isFetchingLogs||window.isSavingEdit)return;
+  const requestVersion=++window.logsRefreshVersion;
+  isFetchingLogs=true;
+  fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'getLogs'})})
+    .then(response=>response.json())
+    .then(data=>{
+      isFetchingLogs=false;
+      if(requestVersion!==window.logsRefreshVersion)return;
+      if(document.visibilityState==="hidden"||window.pendingTransferSave||window.pendingTransferCheckout||Date.now()<window.syncLockUntil)return;
+      if(data.status==='error'){console.error(data.message);return;}
+      if(typeof window.handleLogsResponse==='function')window.handleLogsResponse(data);
+    })
+    .catch(error=>{isFetchingLogs=false;console.error(error);});
+}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&window.hasFetchedLogs)fetchLogs();});
 function calculateDurationStr(t1,t2){if(!t1)return "--";let start=parseFlexibleDate(t1).getTime();let end=t2?parseFlexibleDate(t2).getTime():Date.now();let diff=end-start;if(diff<0||isNaN(diff))return "0h 0m";let mins=Math.floor(diff/60000);let h=Math.floor(mins/60);let m=mins%60;return `${h}h ${m}m`;}
 function generatePlateBumperUI(plateStr){plateStr=String(plateStr||"").trim();if(!plateStr||plateStr==="--"||plateStr==="N/A"){return `<span style="color:#a0a0a0;">N/A</span>`;}const parts=plateStr.split(' '),numbers=parts[0]||'',letters=parts.slice(1).join(' ')||'';return `<div class="plate-bumper notranslate" translate="no"><span class="plate-num">${numbers}</span><span class="plate-let">${letters}</span></div>`;}
@@ -2606,7 +2624,7 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.23";
+const CURRENT_APP_VERSION="10.24";
 function checkForNewCode(){if(document.visibilityState==="hidden"||window.updateCheckInProgress||Date.now()-(window.lastUpdateCheck||0)<600000)return;window.updateCheckInProgress=true;fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{window.lastUpdateCheck=Date.now();const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{}).finally(()=>{window.updateCheckInProgress=false;});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
@@ -3566,12 +3584,28 @@ function includeRecentTransferSaves(logs){
     String(log.toLocation||"").trim().toLowerCase(),
     normalizeTransferSeal(log.sealNumber)
   ].join("|");
+  const routeIdentity=log=>[
+    normalizeVehiclePlate(log.plateNumber),
+    String(log.fromLocation||"").trim().toLowerCase(),
+    String(log.toLocation||"").trim().toLowerCase()
+  ].join("|");
+  const statusRank=status=>({
+    "at origin":1,
+    "in transit":2,
+    "at destination":3,
+    "received":4
+  })[String(status||"").trim().toLowerCase()]||0;
   (window.recentTransferSaves||[]).forEach(entry=>{
     const key=identity(entry.log);
-    const confirmed=merged.some(log=>
-      log.recordType==="transfer"&&identity(log)===key&&
-      String(log.transferStatus||"").trim().toLowerCase()===String(entry.log.transferStatus||"").trim().toLowerCase()
-    );
+    const routeKey=routeIdentity(entry.log);
+    const entryStatus=String(entry.log.transferStatus||"").trim().toLowerCase();
+    const entryStatusRank=statusRank(entryStatus);
+    const confirmed=merged.some(log=>{
+      if(log.recordType!=="transfer")return false;
+      const logStatus=String(log.transferStatus||"").trim().toLowerCase();
+      return (identity(log)===key&&logStatus===entryStatus)||
+        (routeIdentity(log)===routeKey&&statusRank(logStatus)>entryStatusRank);
+    });
     if(confirmed)return;
     if(entry.expiresAt<=Date.now())return;
     for(let i=merged.length-1;i>=0;i--){
