@@ -144,6 +144,8 @@ html[dir="rtl"] #customLoginBox .input-box-styled{text-align:right!important}
 .brand-text p{font-size:0.6rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;margin-top:1px}
 .sidebar-refresh-btn{width:100%;border:1px solid rgba(199,122,82,0.34);background:rgba(199,122,82,0.1);color:var(--text-main);padding:0.5rem 0.75rem;border-radius:8px;font-weight:700;font-size:0.8rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:0.4rem;margin-bottom:0.5rem}
 .sidebar-refresh-btn:hover{background:rgba(199,122,82,0.18)}
+.sidebar-location-badge{align-items:center;gap:.45rem;margin:0 0 .65rem;padding:.55rem .7rem;border:1px solid rgba(216,183,90,.25);border-radius:9px;background:rgba(216,183,90,.08);color:var(--accent-soft);font-size:.76rem;font-weight:600}
+.sidebar-location-badge strong{margin-left:auto;color:var(--text-main);font-family:monospace;font-size:.82rem;letter-spacing:.03em}
 .sidebar-close-btn{background:transparent;border:none;color:var(--text-muted);font-size:1.3rem;cursor:pointer;display:block;position:absolute;top:1rem;right:0.75rem;z-index:1010}
 .sidebar-close-btn:hover{color:var(--accent-color)}
 #floatingOpenBtn{position:fixed;top:1rem;left:1rem;z-index:1000;background:var(--sidebar-bg);border:1px solid var(--border-color);color:var(--text-main);padding:0.5rem 0.75rem;border-radius:6px;cursor:pointer;display:none;align-items:center;gap:0.4rem;font-weight:700;font-size:0.75rem;box-shadow:0 4px 10px rgba(0,0,0,0.5)}
@@ -724,6 +726,7 @@ body.supervisor-mode #view-active-trucks td:last-child{display:none!important}
 <button class="sidebar-close-btn" onclick="toggleSidebar()">✕</button>
 </div>
 <button type="button" class="sidebar-refresh-btn" onclick="location.reload();">🔄 <span data-i18n="Refresh">Refresh</span></button>
+<div id="sidebarLocationBadge" class="sidebar-location-badge" style="display:none"><span aria-hidden="true">📍</span><span data-i18n="Location">Location</span><strong id="sidebarLocationValue"></strong></div>
 <ul class="nav-links">
 <li class="nav-item active" id="nav-dashboard" onclick="switchView('dashboard',this)"><span class="nav-icon">📊</span><span class="nav-text" data-i18n="Dashboard">Dashboard</span></li>
 <li class="nav-item" id="nav-analytics" onclick="switchView('analytics',this)"><span class="nav-icon">📈</span><span class="nav-text" data-i18n="Analytics">Analytics</span></li>
@@ -1587,6 +1590,7 @@ function formatEnglishDate(dateObj){if(!dateObj||isNaN(dateObj.getTime()))return
 function parseFlexibleDate(val){if(!val)return new Date(NaN);let s=String(val).trim();if(s.includes('T')&&s.includes('Z'))return new Date(s);let d=new Date(s);if(!isNaN(d.getTime()))return d;const map={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};s=s.replace(/[٠-٩]/g,m=>map[m]);s=s.replace(/ص/gi,' AM').replace(/م/gi,' PM');s=s.replace(/،/g,',').replace(/[\u200E\u200F\u202A-\u202E]/g,'');let parts=s.match(/(\d{4})\/(\d{1,2})\/.*?(\d{1,2}).*?(\d{1,2}):(\d{1,2}):(\d{1,2})\s*(AM|PM)/i);if(parts)return new Date(`${parts[2]}/${parts[3]}/${parts[1]} ${parts[4]}:${parts[5]}:${parts[6]} ${parts[7]}`);d=new Date(s);if(!isNaN(d.getTime()))return d;s=s.replace(/\s+AM/g,' AM').replace(/\s+PM/g,' PM');return new Date(s);}
 const translations={"Dashboard":"لوحة القيادة","Analytics":"التحليلات","Check-in Truck":"تسجيل دخول شاحنة","Active Trucks":"الشاحنات النشطة","History Log":"سجل الحركة","Drivers Database":"قاعدة بيانات السائقين","Security Guard Database":"قاعدة بيانات حراس الأمن","Centralized registry of security personnel.":"سجل مركزي لموظفي الأمن.","Search guards...":"البحث عن حراس...","Noon ID":"هوية نون","Name":"الاسم","Guard":"حارس","Admin":"مسؤول","Weekly":"أسبوعياً","Monthly":"شهرياً","6 Months":"6 أشهر","1 Year":"سنة واحدة","Vehicle Processing Growth":"نمو معالجة المركبات","Noon":"نون","Dock Security Platform":"منصة أمن الأرصفة","Guest User":"مستخدم ضيف","Not signed in":"غير مسجل الدخول","System Health":"صحة النظام","Operational":"قيد التشغيل","Fullscreen":"ملء الشاشة","Exit Fullscreen":"إنهاء ملء الشاشة","Menu":"القائمة","Language: EN / AR":"اللغة: عربي / EN","Active Now":"نشط الآن","Completed Today":"اكتمل اليوم","Total Check-Ins":"إجمالي التسجيلات","Currently Occupied Docks":"الأرصفة المشغولة حالياً","Docks In Use":"أرصفة مستخدمة","All docks are currently clear.":"جميع الأرصفة فارغة حالياً.","DEEP-DIVE ANALYTICS HUB":"مركز التحليلات العميقة","Movement Cohorts":"فئات الحركة","Peak Operating Hours":"ساعات الذروة","Dock Utilization Ranking":"تصنيف استخدام الأرصفة","No Data":"لا توجد بيانات","Truck Entry Form":"نموذج دخول الشاحنة","Number Plate Photo":"صورة لوحة الأرقام","Iqama (ID Card) Scanner":"ماسح الإقامة (بطاقة الهوية)","Use Camera":"استخدام الكاميرا","New Driver":"سائق جديد","Existing Driver":"سائق حالي","Co-Driver":"سائق مساعد","Search Driver By Name or Plate... *":"ابحث عن السائق بالاسم أو اللوحة... *","Driver Name *":"اسم السائق *","Iqama Number *":"رقم الإقامة *","Truck Plate Number *":"رقم لوحة الشاحنة *","Mobile Number":"رقم الجوال","Security & Facility Details":"تفاصيل الأمن والمنشأة","Security Name *":"اسم رجل الأمن *","Security ID *":"هوية الأمن *","Dock Number *":"رقم الرصيف *","Purpose / Direction *":"الغرض / الاتجاه *","Dispatching / Receiving *":"إرسال / استلام *","Dispatching":"إرسال","Receiving":"استلام","Seal or transction number":"رقم الختم أو رقم المعاملة","Seal/Transaction":"رقم الختم / المعاملة","Noon Employee ID":"معرف موظف نون","Quantity (Boxes/Pallets)":"الكمية (صناديق/طبالي)","Check In Truck":"إدخال الشاحنة","Active Trucks in Facility":"الشاحنات النشطة في المنشأة","Currently Checked-In Vehicles":"المركبات المسجلة حالياً","Total Inside":"الإجمالي بالداخل","Search records...":"البحث في السجلات...","Driver":"السائق","Plate":"اللوحة","Direction":"الاتجاه","Type":"النوع","Dock":"الرصيف","Check-In Time":"وقت الدخول","Duration":"المدة","Security":"الأمن","Action":"الإجراء","NO ACTIVE TRUCKS FOUND IN CURRENT SESSION.":"لا توجد شاحنات نشطة في الجلسة الحالية.","Movement History":"سجل الحركة","Site Movement Activity":"نشاط حركة الموقع","Export to Excel":"تصدير إلى إكسل","Filter by driver, plate, or security ID...":"تصفية حسب السائق أو اللوحة...","Today":"اليوم","Last 7 Days":"آخر 7 أيام","Custom":"مخصص","All Time":"كل الوقت","TO":"إلى","Apply":"تطبيق","Check Out":"وقت الخروج","No historical logs parsed inside database.":"لا توجد سجلات تاريخية في قاعدة البيانات.","Drivers Registry":"سجل السائقين","Centralized database of authorized personnel.":"قاعدة بيانات مركزية للموظفين المعتمدين.","Search name, id, number...":"البحث بالاسم، الهوية، الرقم...","Driver Details":"تفاصيل السائق","Security Guard Details":"تفاصيل حارس الأمن","Full Legal Name":"الاسم القانوني الكامل","Iqama/National ID":"الإقامة / الهوية الوطنية","Primary Vehicle Plate":"لوحة المركبة الأساسية","Registered Date":"تاريخ التسجيل","Close Window":"إغلاق النافذة","Edit Driver Record":"تعديل سجل السائق","Edit Guard Record":"تعديل سجل الحارس","Delete":"حذف","Cancel":"إلغاء","Save Updates":"حفظ التحديثات","Completing SLP cycle...":"إكمال دورة SLP...","ATTACH DEPARTURE SEAL *":"إرفاق ختم المغادرة *","CONFIRM CHECK OUT":"تأكيد تسجيل الخروج","CHECK OUT":"تسجيل الخروج","DISCARD CHANGES":"تجاهل التغييرات","Capture":"التقاط","Hold Still...":"ثبت يدك...","Inside":"بالداخل","OUTBOUND":"مغادرة","INBOUND":"دخول","SIGN OUT":"خروج","View Records":"عرض السجلات","Verified":"مُوثّق","Check out":"تسجيل الخروج","Edit":"تعديل","Assigned Docks *":"الأرصفة المعينة *","Select Dock...":"اختر الرصيف...","Docks Selected":"أرصفة محددة","You cannot log out. You must check out your active trucks at your assigned docks first.":"لا يمكنك تسجيل الخروج. يجب عليك تسجيل خروج الشاحنات النشطة في الأرصفة المعينة لك أولاً.","has been active for ":"نشط منذ "," minutes.":" دقيقة.","Extend 30 min":"تمديد 30 دقيقة","Auto-checked out.":"تم تسجيل الخروج تلقائيًا.","Shift Handover":"تسليم المناوبة","Only guards with assigned docks can perform a shift handover.":"يمكن فقط للحراس المعينين بأرصفة إجراء تسليم المناوبة.","Your assigned docks are completely clear. No handover required. You may sign out.":"أرصفتك فارغة تماماً. لا حاجة للتسليم. يمكنك تسجيل الخروج.","Please enter the incoming guard's Name and ID.":"يرجى إدخال اسم ورقم هوية الحارس القادم.","Add Co-Driver":"إضافة سائق مساعد"};
 function tr(key){return currentLang==='en'?key:(translations[key]||key);}
+translations["Location"]="الموقع";
 translations["Welcome to Noon SLP"]="\u0645\u0631\u062d\u0628\u064b\u0627 \u0628\u0643 \u0641\u064a Noon SLP";
 translations["Sign in"]="\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644";
 translations["NOON SLP"]="\u0646\u0648\u0646 SLP";
@@ -1598,6 +1602,7 @@ function toggleLoginLanguage(){window.toggleLang();}
 window.toggleLoginLanguage=toggleLoginLanguage;
 function switchView(viewId,element){document.querySelectorAll('.app-view').forEach(v=>v.classList.remove('active-view'));const targetView=document.getElementById('view-'+viewId);if(targetView)targetView.classList.add('active-view');if(element){document.querySelectorAll('.nav-item').forEach(item=>item.classList.remove('active'));element.classList.add('active');}if(window.innerWidth<=1200){const sidebar=document.getElementById('appSidebar');if(sidebar)sidebar.classList.remove('mobile-open');}}
 window.switchView=switchView;
+function updateSidebarLocation(role=userRole){const badge=document.getElementById("sidebarLocationBadge");const value=document.getElementById("sidebarLocationValue");if(!badge||!value)return;const location=role==="guard"?String(loginSelectedLocation||"").trim():"";badge.style.display=location?"flex":"none";value.textContent=location;}
 function getAvailableViews(){let views=[];document.querySelectorAll('.nav-links .nav-item').forEach(item=>{if(window.getComputedStyle(item).display!=='none'&&item.getAttribute('onclick')){let match=item.getAttribute('onclick').match(/switchView\('([^']+)'/);if(match)views.push(match[1]);}});return views;}
 window.swipeNext=function(){let activeView=document.querySelector('.app-view.active-view');if(!activeView)return;let currentId=activeView.id.replace('view-','');let views=getAvailableViews();let idx=views.indexOf(currentId);if(idx>=0&&idx<views.length-1){let nextView=views[idx+1];let navItem=Array.from(document.querySelectorAll('.nav-item')).find(el=>el.getAttribute('onclick')&&el.getAttribute('onclick').includes(nextView));switchView(nextView,navItem);}};
 window.swipePrev=function(){let activeView=document.querySelector('.app-view.active-view');if(!activeView)return;let currentId=activeView.id.replace('view-','');let views=getAvailableViews();let idx=views.indexOf(currentId);if(idx>0){let prevView=views[idx-1];let navItem=Array.from(document.querySelectorAll('.nav-item')).find(el=>el.getAttribute('onclick')&&el.getAttribute('onclick').includes(prevView));switchView(prevView,navItem);}};
@@ -1999,7 +2004,7 @@ window.fetch=function(input,init){
       if(payload.action==="getLogs"||payload.action==="getGuardRoster")init={...init,body:JSON.stringify({...payload,supervisorToken:window.supervisorToken,userRole:"supervisor"})};
     }else if(userRole==="guard"&&payload.action==="getLogs"){
       init={...init,body:JSON.stringify({...payload,userRole:"guard",location:loginSelectedLocation})};
-    }else if(userRole==="guard"&&["checkin","checkout","extend","handover"].includes(payload.action)){
+    }else if(userRole==="guard"&&["checkin","checkout","extend","handover","saveTransferPhotos"].includes(payload.action)){
       const location=loginSelectedLocation||"";
       const transferFields=payload.action==="checkin"?{
         fromLocation:document.getElementById("transferFromLocation")?.value||"",
@@ -2130,7 +2135,7 @@ function handleDispatchChange(selectEl){
   if(window.lookupInternalTransferBySeal)window.lookupInternalTransferBySeal(seal?seal.value:"");
 }
 window.handleDispatchChange=handleDispatchChange;
-function updateScannerVisibility(){const isNew=window.currentDriverMode==='new'||window.currentDriverMode==='codriver';const dispSel=document.getElementById('dispatchSelect');const isReceiving=dispSel&&dispSel.value==='Receiving';const direction=document.getElementById('direction');const isTransfer=direction&&direction.value==='ST CFCs - نقل بضائع بين مستودعات نون';const deferTransferPhoto=isTransfer&&dispSel&&dispSel.value==='Dispatching';const topScanners=document.getElementById('topScannersRow');const topDriver=document.getElementById('scanBoxDriverTop');const topIqama=document.getElementById('scanBoxIqamaTop');const bottomScanners=document.getElementById('bottomScannersRow');const bottomDriver=document.getElementById('bottomScanBoxDriver');const bottomItem=document.getElementById('bottomScanBoxItem');if(isNew){if(topScanners){topScanners.style.display='grid';topScanners.style.gridTemplateColumns=deferTransferPhoto?'1fr':'repeat(2, 1fr)';}if(topDriver)topDriver.style.display=deferTransferPhoto?'none':'block';if(topIqama)topIqama.style.display='block';if(bottomScanners){bottomScanners.style.display=isReceiving?'grid':'none';bottomScanners.style.gridTemplateColumns='1fr';}if(bottomDriver)bottomDriver.style.display='none';if(bottomItem)bottomItem.style.display=isReceiving?'block':'none';}else{if(topScanners)topScanners.style.display='none';if(bottomScanners){bottomScanners.style.display=isReceiving?'grid':'none';bottomScanners.style.gridTemplateColumns=isReceiving?'repeat(2, 1fr)':'1fr';}if(bottomDriver)bottomDriver.style.display=isReceiving?'block':'none';if(bottomItem)bottomItem.style.display=isReceiving?'block':'none';}}
+function updateScannerVisibility(){const isNew=window.currentDriverMode==='new'||window.currentDriverMode==='codriver';const dispSel=document.getElementById('dispatchSelect');const isReceiving=dispSel&&dispSel.value==='Receiving';const direction=document.getElementById('direction');const isTransfer=direction&&direction.value==='ST CFCs - نقل بضائع بين مستودعات نون';const deferTransferPhoto=isTransfer&&dispSel&&dispSel.value==='Dispatching';const deferTransferIqama=isTransfer&&isReceiving;const topScanners=document.getElementById('topScannersRow');const topDriver=document.getElementById('scanBoxDriverTop');const topIqama=document.getElementById('scanBoxIqamaTop');const bottomScanners=document.getElementById('bottomScannersRow');const bottomDriver=document.getElementById('bottomScanBoxDriver');const bottomItem=document.getElementById('bottomScanBoxItem');if(isNew){if(topScanners){topScanners.style.display='grid';topScanners.style.gridTemplateColumns=deferTransferPhoto||deferTransferIqama?'1fr':'repeat(2, 1fr)';}if(topDriver)topDriver.style.display=deferTransferPhoto?'none':'block';if(topIqama)topIqama.style.display=deferTransferIqama?'none':'block';if(bottomScanners){bottomScanners.style.display=isReceiving?'grid':'none';bottomScanners.style.gridTemplateColumns='1fr';}if(bottomDriver)bottomDriver.style.display='none';if(bottomItem)bottomItem.style.display=isReceiving?'block':'none';}else{if(topScanners)topScanners.style.display='none';if(bottomScanners){bottomScanners.style.display=isReceiving?'grid':'none';bottomScanners.style.gridTemplateColumns=isReceiving?'repeat(2, 1fr)':'1fr';}if(bottomDriver)bottomDriver.style.display=isReceiving?'block':'none';if(bottomItem)bottomItem.style.display=isReceiving?'block':'none';}}
 function setDriverMode(mode,btn){window.currentDriverMode=mode;const container=document.querySelector('.toggle-container');if(container){container.querySelectorAll('.toggle-btn').forEach(b=>{b.style.background='transparent';b.style.color='var(--text-muted)';b.classList.remove('active');});}btn.style.background='var(--accent-color)';btn.style.color='#000';btn.classList.add('active');const lookup=document.getElementById('driverLookupGroup');const plateCont=document.getElementById('plateNumberContainer');const selBox=document.getElementById('selectedDriverBox');const reqFields=['driverName','iqamaNumber','plateNumberDigits','plateNumberLetters'];document.querySelectorAll('#entryForm input').forEach(input=>{if(input.setCustomValidity)input.setCustomValidity('');});if(mode==='existing'){if(lookup)lookup.style.display='block';document.getElementById('driverSearchBox').required=true;document.querySelectorAll('.new-driver-field').forEach(f=>f.style.display='none');reqFields.forEach(id=>{const el=document.getElementById(id);if(el)el.required=false;});if(window.selectedDriverProfile&&selBox)selBox.classList.add('active');}else if(mode==='codriver'){if(lookup)lookup.style.display='block';if(selBox)selBox.classList.remove('active');document.getElementById('driverSearchBox').required=true;document.querySelectorAll('.new-driver-field').forEach(f=>f.style.display='block');if(plateCont)plateCont.style.display='none';reqFields.forEach(id=>{const el=document.getElementById(id);if(el)el.required=true;});document.getElementById('plateNumberDigits').required=false;document.getElementById('plateNumberLetters').required=false;}else{if(lookup)lookup.style.display='none';if(selBox)selBox.classList.remove('active');document.getElementById('driverSearchBox').required=false;document.querySelectorAll('.new-driver-field').forEach(f=>f.style.display='block');if(plateCont)plateCont.style.display='block';reqFields.forEach(id=>{const el=document.getElementById(id);if(el)el.required=true;});}updateScannerVisibility();}
 window.setDriverMode=setDriverMode;
 window.handleOcrSmartChoice=function(choice){document.getElementById('ocrSmartMatchModal').classList.remove('modal-active');let d=window.tempOcrSmartPlate.digits;let l=window.tempOcrSmartPlate.letters;let combined=(d+" "+l).trim();if(choice==='existing'){setDriverMode('existing',document.getElementById('toggleExistingDriverBtn'));document.getElementById('driverSearchBox').value=combined;renderDriverSuggestions(combined);}else if(choice==='codriver'){setDriverMode('codriver',document.getElementById('toggleCoDriverBtn'));document.getElementById('plateNumberDigits').value=d;document.getElementById('plateNumberLetters').value=l;document.getElementById('driverName').value='';document.getElementById('iqamaNumber').value='';document.getElementById('mobileNumber').value='';document.getElementById('driverSearchBox').value=combined;}};
@@ -2530,7 +2535,7 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.16";
+const CURRENT_APP_VERSION="10.18";
 function checkForNewCode(){if(document.visibilityState==="hidden"||window.updateCheckInProgress||Date.now()-(window.lastUpdateCheck||0)<600000)return;window.updateCheckInProgress=true;fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{window.lastUpdateCheck=Date.now();const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{}).finally(()=>{window.updateCheckInProgress=false;});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
@@ -3263,12 +3268,14 @@ executeLogin=function(name,email,noonId,role,isInitialLoad=false,assignedDocks=[
         savedGuardSession.location=loginSelectedLocation;
         localStorage.setItem("noonSlpUserSession",JSON.stringify(savedGuardSession));
         baseExecuteLogin(name,email,noonId,role,true,assignedDocks);
+        updateSidebarLocation(role);
         window.loadDriverRegistry(true);
         document.documentElement.classList.remove("user-session-restoring","guard-session-restoring");
         fetchLogs();
       }).catch(error=>{
         console.error("Saved guard access verification failed; restoring the previous session and retrying through normal server-checked actions:",error);
         baseExecuteLogin(name,email,noonId,role,true,assignedDocks);
+        updateSidebarLocation(role);
         window.loadDriverRegistry(true);
         document.documentElement.classList.remove("user-session-restoring","guard-session-restoring");
         fetchLogs();
@@ -3276,6 +3283,7 @@ executeLogin=function(name,email,noonId,role,isInitialLoad=false,assignedDocks=[
     return;
   }
   baseExecuteLogin(name,email,noonId,role,isInitialLoad,assignedDocks);
+  updateSidebarLocation(role);
   if(role==="admin"||role==="guard")window.loadDriverRegistry(true);
   if(role==="guard"&&!isInitialLoad){
     const savedSession=JSON.parse(localStorage.getItem("noonSlpUserSession")||"{}");
@@ -3669,6 +3677,36 @@ function markPendingTransferCheckout(transfer,isPending=true){
   const button=row?.querySelector(".btn-checkout-action");
   if(button){button.disabled=isPending;button.textContent=isPending?"Saving...":"Check out";}
 }
+function saveTransferPhotosInBackground(photoPayload){
+  fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(photoPayload)})
+    .then(response=>response.json())
+    .then(result=>{
+      if(result.status!=="success")throw new Error(result.message||"Unable to save the transfer pictures.");
+      const matchesTransfer=log=>
+        log.recordType==="transfer"&&
+        normalizeVehiclePlate(log.plateNumber)===normalizeVehiclePlate(photoPayload.plateNumber)&&
+        normalizeTransferSeal(log.sealNumber)===normalizeTransferSeal(photoPayload.sealNumber)&&
+        String(log.fromLocation||"").trim()===photoPayload.fromLocation&&
+        String(log.toLocation||"").trim()===photoPayload.toLocation;
+      globalLogsCache.forEach(log=>{
+        if(matchesTransfer(log)){
+          log.truckPhotoUrl=result.truckPhotoUrl;
+          log.itemPhotoUrl=result.itemPhotoUrl;
+        }
+      });
+      (window.recentTransferSaves||[]).forEach(entry=>{
+        if(matchesTransfer(entry.log)){
+          entry.log.truckPhotoUrl=result.truckPhotoUrl;
+          entry.log.itemPhotoUrl=result.itemPhotoUrl;
+        }
+      });
+      window.handleLogsResponse({logs:globalLogsCache});
+    })
+    .catch(error=>{
+      console.error("Transfer photo upload failed:",error);
+      alert("The truck was received and is active, but its pictures could not be saved. Contact a Supervisor to restore the photos.");
+    });
+}
 async function submitInternalTransfer(dispatchType){
   const button=document.querySelector("#entryForm .submit-btn-global");
   if(window.isCheckInLocked)return;
@@ -3713,8 +3751,8 @@ async function submitInternalTransfer(dispatchType){
   }
   if(!dockNumber){alert("Please enter a valid numeric Dock Number.");return;}
   if(!driverName||!iqamaNumber||!plateNumber){alert("Complete the driver and truck details before submitting the transfer.");return;}
-  if(isNew&&dispatchType==="Receiving"&&(!temporaryCapturedImage||!temporaryCapturedIqamaImage||!temporaryCapturedItemImage)){
-    alert("Attach the truck, Iqama, and item pictures before receiving the transfer.");return;
+  if(isNew&&dispatchType==="Receiving"&&(!temporaryCapturedImage||!temporaryCapturedItemImage)){
+    alert("Attach the truck and item pictures before receiving the transfer.");return;
   }
   if(isNew&&dispatchType==="Dispatching"&&!temporaryCapturedIqamaImage){
     alert("Attach the Iqama picture before dispatching the transfer.");return;
@@ -3725,6 +3763,10 @@ async function submitInternalTransfer(dispatchType){
   if(globalLogsCache.some(log=>!log.checkOutTime&&String(log.location||"RUH01")===loginSelectedLocation&&String(log.dockNumber).trim()===dockNumber)){
     alert(`Dock ${dockNumber} is already occupied at ${loginSelectedLocation}.`);return;
   }
+  const deferredReceivingPhotos=dispatchType==="Receiving"?{
+    truckPhoto:temporaryCapturedImage||"",
+    itemPhoto:temporaryCapturedItemImage||""
+  }:null;
   window.isCheckInLocked=true;
   if(button){button.disabled=true;button.innerText="⏳ Processing...";}
   const payload={
@@ -3737,8 +3779,9 @@ async function submitInternalTransfer(dispatchType){
     noonEmployeeId:document.getElementById("noonEmployeeId").value||"N/A",
     boxCount:(document.getElementById("boxCount").value||"0")+" "+document.getElementById("boxType").value,
     boxType:document.getElementById("boxType").value,
-    truckPhoto:dispatchType==="Receiving"?(temporaryCapturedImage||""):"",itemPhoto:dispatchType==="Receiving"?(temporaryCapturedItemImage||""):"",
-    iqamaPhoto:temporaryCapturedIqamaImage||"",checkInTime:new Date().toISOString(),
+    truckPhoto:"",itemPhoto:"",
+    iqamaPhoto:dispatchType==="Receiving"?"":(temporaryCapturedIqamaImage||""),
+    deferTransferPhotos:dispatchType==="Receiving",checkInTime:new Date().toISOString(),
     location:loginSelectedLocation
   };
   const previousLogs=globalLogsCache.map(log=>({...log}));
@@ -3804,6 +3847,20 @@ async function submitInternalTransfer(dispatchType){
         normalizeTransferSeal(entry.log.sealNumber)
       ].join("|")!==optimisticKey);
       window.recentTransferSaves.push({log:{...optimisticTransfer},expiresAt:Date.now()+120000});
+    }
+    if(result.photoSavePending&&deferredReceivingPhotos){
+      saveTransferPhotosInBackground({
+        action:"saveTransferPhotos",
+        transferRowNumber:result.transferRowNumber,
+        photoSaveToken:result.photoSaveToken,
+        fromLocation:fromLocation,toLocation:toLocation,
+        plateNumber:plateNumber,sealNumber:sealNumber,
+        truckPhoto:deferredReceivingPhotos.truckPhoto,
+        itemPhoto:deferredReceivingPhotos.itemPhoto,
+        userRole:userRole,securityName:loggedInUser.name,
+        securityId:loggedInUser.noonId,securityEmail:loggedInUser.email,
+        location:loginSelectedLocation
+      });
     }
     window.pendingTransferSave=false;
     window.pendingTransferRow=null;
