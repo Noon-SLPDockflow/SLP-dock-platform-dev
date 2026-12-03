@@ -1348,6 +1348,7 @@ window.syncLockUntil=0;
 window.isCheckInLocked=false;
 window.pendingTransferSave=false;
 window.pendingTransferRow=null;
+window.recentTransferSaves=[];
 window.currentDriverMode='new';
 window.selectedDriverProfile=null;
 window.tempOcrSmartPlate = { digits: '', letters: '' };
@@ -2212,6 +2213,7 @@ if(btnConfirmSignOut){
             match.receivingCheckOut=now;
             match.transferStatus="Received";
           }
+          clearRecentTransferSave(match);
         }
         window.pendingTransferCheckout=false;
         window.syncLockUntil=0;
@@ -2528,7 +2530,7 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.13";
+const CURRENT_APP_VERSION="10.15";
 function checkForNewCode(){if(document.visibilityState==="hidden"||window.updateCheckInProgress||Date.now()-(window.lastUpdateCheck||0)<600000)return;window.updateCheckInProgress=true;fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{window.lastUpdateCheck=Date.now();const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{}).finally(()=>{window.updateCheckInProgress=false;});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
@@ -3476,17 +3478,58 @@ window.renderLoginGuardSuggestions=function(value,type){
     });
   }
 };
+function includeRecentTransferSaves(logs){
+  const merged=logs.slice();
+  const retained=[];
+  const identity=log=>[
+    normalizeVehiclePlate(log.plateNumber),
+    String(log.fromLocation||"").trim().toLowerCase(),
+    String(log.toLocation||"").trim().toLowerCase(),
+    normalizeTransferSeal(log.sealNumber)
+  ].join("|");
+  (window.recentTransferSaves||[]).forEach(entry=>{
+    const key=identity(entry.log);
+    const confirmed=merged.some(log=>
+      log.recordType==="transfer"&&identity(log)===key&&
+      String(log.transferStatus||"").trim().toLowerCase()===String(entry.log.transferStatus||"").trim().toLowerCase()
+    );
+    if(confirmed)return;
+    if(entry.expiresAt<=Date.now())return;
+    for(let i=merged.length-1;i>=0;i--){
+      if(merged[i].recordType==="transfer"&&identity(merged[i])===key)merged.splice(i,1);
+    }
+    merged.push({...entry.log});
+    retained.push(entry);
+  });
+  window.recentTransferSaves=retained;
+  return merged;
+}
+function clearRecentTransferSave(log){
+  const key=[
+    normalizeVehiclePlate(log.plateNumber),
+    String(log.fromLocation||"").trim().toLowerCase(),
+    String(log.toLocation||"").trim().toLowerCase(),
+    normalizeTransferSeal(log.sealNumber)
+  ].join("|");
+  window.recentTransferSaves=(window.recentTransferSaves||[]).filter(entry=>[
+    normalizeVehiclePlate(entry.log.plateNumber),
+    String(entry.log.fromLocation||"").trim().toLowerCase(),
+    String(entry.log.toLocation||"").trim().toLowerCase(),
+    normalizeTransferSeal(entry.log.sealNumber)
+  ].join("|")!==key);
+}
 const previousHandleLogsResponse=window.handleLogsResponse;
 window.handleLogsResponse=function(payload){
-  if(userRole!=="guard")return previousHandleLogsResponse(payload);
+  const mergedPayload={...payload,logs:includeRecentTransferSaves(payload.logs||[])};
+  if(userRole!=="guard")return previousHandleLogsResponse(mergedPayload);
   const selectedLocation=loginSelectedLocation||"";
-  const logs=(payload.logs||[]).map(log=>log.location?log:{...log,location:selectedLocation}).filter(log=>{
+  const logs=mergedPayload.logs.map(log=>log.location?log:{...log,location:selectedLocation}).filter(log=>{
     const recordLocation=String(log.location||"").trim();
     return recordLocation===selectedLocation||
       (log.recordType==="transfer"&&String(log.toLocation||"").trim()===selectedLocation&&
         ["in transit","received"].includes(String(log.transferStatus||"").trim().toLowerCase()));
   });
-  previousHandleLogsResponse({...payload,logs:logs});
+  previousHandleLogsResponse({...mergedPayload,logs:logs});
   if(document.getElementById("direction")?.value==="ST CFCs - نقل بضائع بين مستودعات نون"){
     window.lookupInternalTransferBySeal(document.getElementById("sealNumber").value);
   }
@@ -3746,6 +3789,21 @@ async function submitInternalTransfer(dispatchType){
       fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({
         action:"addDriver",driverName:driverName,iqamaNumber:iqamaNumber,plateNumber:plateNumber,mobileNumber:payload.mobileNumber
       })}).catch(error=>console.error("Could not save receiving driver details:",error));
+    }
+    if(optimisticTransfer){
+      const optimisticKey=[
+        normalizeVehiclePlate(optimisticTransfer.plateNumber),
+        String(optimisticTransfer.fromLocation||"").trim().toLowerCase(),
+        String(optimisticTransfer.toLocation||"").trim().toLowerCase(),
+        normalizeTransferSeal(optimisticTransfer.sealNumber)
+      ].join("|");
+      window.recentTransferSaves=(window.recentTransferSaves||[]).filter(entry=>[
+        normalizeVehiclePlate(entry.log.plateNumber),
+        String(entry.log.fromLocation||"").trim().toLowerCase(),
+        String(entry.log.toLocation||"").trim().toLowerCase(),
+        normalizeTransferSeal(entry.log.sealNumber)
+      ].join("|")!==optimisticKey);
+      window.recentTransferSaves.push({log:{...optimisticTransfer},expiresAt:Date.now()+120000});
     }
     window.pendingTransferSave=false;
     window.pendingTransferRow=null;
