@@ -2140,7 +2140,7 @@ function setDriverMode(mode,btn){window.currentDriverMode=mode;const container=d
 window.setDriverMode=setDriverMode;
 window.handleOcrSmartChoice=function(choice){document.getElementById('ocrSmartMatchModal').classList.remove('modal-active');let d=window.tempOcrSmartPlate.digits;let l=window.tempOcrSmartPlate.letters;let combined=(d+" "+l).trim();if(choice==='existing'){setDriverMode('existing',document.getElementById('toggleExistingDriverBtn'));document.getElementById('driverSearchBox').value=combined;renderDriverSuggestions(combined);}else if(choice==='codriver'){setDriverMode('codriver',document.getElementById('toggleCoDriverBtn'));document.getElementById('plateNumberDigits').value=d;document.getElementById('plateNumberLetters').value=l;document.getElementById('driverName').value='';document.getElementById('iqamaNumber').value='';document.getElementById('mobileNumber').value='';document.getElementById('driverSearchBox').value=combined;}};
 const entryForm=document.getElementById('entryForm');if(entryForm){entryForm.addEventListener('submit',(e)=>{e.preventDefault();if(window.isCheckInLocked)return;const btn=document.querySelector('#entryForm .submit-btn-global');const unlockForm=()=>{window.isCheckInLocked=false;if(btn){btn.innerText=tr("Check In Truck");btn.disabled=false;}};try{window.isCheckInLocked=true;if(btn){btn.innerText="⏳ Processing...";btn.disabled=true;}const isNew=window.currentDriverMode==='new'||window.currentDriverMode==='codriver';let dName=document.getElementById('driverName')?.value||'';let iqNum=document.getElementById('iqamaNumber')?.value||'';let pDigits=document.getElementById('plateNumberDigits')?.value||'';let pLetters=document.getElementById('plateNumberLetters')?.value||'';if((window.currentDriverMode==='codriver'||window.currentDriverMode==='existing')&&(!pDigits||!pLetters)){let sVal=document.getElementById('driverSearchBox')?.value||'';let mD=sVal.match(/\d+/);let mL=sVal.match(/[A-Za-z]+/g);if(!pDigits&&mD)pDigits=mD[0];if(!pLetters&&mL)pLetters=mL.join('');}let combinedPlate=(pDigits+' '+pLetters).trim();let mobileNum=document.getElementById('mobileNumber')?.value||'N/A';if(!isNew){if(!pDigits||!pLetters||!dName||!iqNum){alert(currentLang==='ar'?"يرجى البحث عن السائق واختياره من القائمة أولاً.":"Please search and select a driver from the dropdown list first.");return unlockForm();}}if(!pDigits||!pLetters){alert(currentLang==='ar'?"يرجى ملء كل من أرقام وحروف اللوحة.":"Please fill in both the Numbers and Alphabets for the Truck Plate.");return unlockForm();}if(isNew&&driversRegistryList.length>0){const iqamaConflicted=Boolean(findDriverByIqama(iqNum));const plVal=combinedPlate.replace(/\s+/g,'').toLowerCase();let plateConflicted=false;if(window.currentDriverMode==='new'){plateConflicted=driversRegistryList.some(d=>String(d.plate||'').replace(/\s+/g,'').toLowerCase()===plVal&&plVal!=='n/a');}if(iqamaConflicted||plateConflicted){alert("⚠️ Duplicate Found: This Iqama Number or Truck Plate Number already exists inside the database.\n\nPlease switch to 'Existing Driver' mode.");return unlockForm();}}let dockVal=document.getElementById('dockNumber')?.value||'';if(dockVal==='Others'){const dCust=document.getElementById('dockNumberCustom');if(dCust)dockVal=dCust.value;}dockVal=String(dockVal||'').replace(/[^0-9]/g,'').trim();if(!dockVal){alert('Please enter a valid numeric Dock Number.');return unlockForm();}const isDockOccupied=globalLogsCache.some(r=>!r.checkOutTime&&String(r.dockNumber).trim()===dockVal);if(isDockOccupied){alert(currentLang==='ar'?`خطأ: الرصيف رقم (${dockVal}) مستخدم حالياً من قبل شاحنة أخرى.`:`Error: Dock ${dockVal} is currently occupied by another active truck. Please choose a different dock.`);return unlockForm();}const cleanTargetPlate=combinedPlate.replace(/\s+/g,'').toLowerCase();const isTruckAlreadyInside=globalLogsCache.some(r=>!r.checkOutTime&&String(r.plateNumber).replace(/\s+/g,'').toLowerCase()===cleanTargetPlate);if(isTruckAlreadyInside){alert(currentLang==='ar'?`خطأ: هذه الشاحنة مسجلة وموجودة حالياً بالداخل.`:`Error: This truck (${combinedPlate}) is already checked in and active inside the facility.`);return unlockForm();}const isReceivingDispatch=document.getElementById('dispatchSelect')?.value==='Receiving';if(isNew){if(!temporaryCapturedImage){alert(currentLang==='ar'?"يرجى إرفاق صورة لوحة الشاحنة.":"Please attach the Number Plate Photo.");return unlockForm();}if(!temporaryCapturedIqamaImage){alert(currentLang==='ar'?"يرجى إرفاق صورة الإقامة.":"Please attach the Iqama (ID Card) Photo.");return unlockForm();}if(isReceivingDispatch&&!temporaryCapturedItemImage){alert(currentLang==='ar'?"يرجى إرفاق صورة العنصر.":"Please attach the Item Picture.");return unlockForm();}}else{if(isReceivingDispatch){if(!temporaryCapturedImage){alert(currentLang==='ar'?"يرجى إرفاق صورة لوحة الشاحنة.":"Please attach the Number Plate Photo.");return unlockForm();}if(!temporaryCapturedItemImage){alert(currentLang==='ar'?"يرجى إرفاق صورة العنصر.":"Please attach the Item Picture.");return unlockForm();}}}let directionVal=document.getElementById('direction')?.value||'';if(directionVal==='Others'){const customDir=document.getElementById('directionCustom');if(customDir)directionVal=customDir.value.trim();}let countVal=document.getElementById('boxCount')?.value||"0";let typeVal=document.getElementById('boxType')?.value||"Boxes";let displayUnit=countVal==="1"?(typeVal==="Boxes"?"Box":"Pallet"):typeVal;let finalBoxCountStr=countVal+" "+displayUnit;window.syncLockUntil=Date.now()+15000;if(isNew){driversRegistryList.push({name:String(dName),id:String(iqNum),plate:String(combinedPlate),phone:String(mobileNum)});compileDriversRegistryCards();}const payload={action:'checkin',driverName:dName,iqamaNumber:iqNum,plateNumber:combinedPlate,mobileNumber:mobileNum,securityName:document.getElementById('securityNameField')?.value||'',dockNumber:dockVal,direction:directionVal,dispatchType:document.getElementById('dispatchSelect')?.value||'',noonEmployeeId:document.getElementById('noonEmployeeId')?.value||"N/A",boxCount:finalBoxCountStr,sealNumber:document.getElementById('sealNumber')?.value||"--",securityId:document.getElementById('securityNameId')?.value||'',truckPhoto:temporaryCapturedImage||"",itemPhoto:temporaryCapturedItemImage||"",iqamaPhoto:temporaryCapturedIqamaImage||""};payload.checkInTime=new Date().toISOString();globalLogsCache.unshift(payload);window.handleLogsResponse({logs:globalLogsCache});entryForm.reset();const selBox=document.getElementById('selectedDriverBox');if(selBox)selBox.classList.remove('active');window.selectedDriverProfile=null;const secNameField=document.getElementById('securityNameField');const secIdField=document.getElementById('securityNameId');if(secNameField)secNameField.value=loggedInUser.name;if(secIdField)secIdField.value=loggedInUser.noonId||'';temporaryCapturedImage=null;temporaryCapturedItemImage=null;temporaryCapturedIqamaImage=null;updateScannerVisibility();setTimeout(unlockForm,2500);let navItem=Array.from(document.querySelectorAll('.nav-item')).find(el=>el.getAttribute('onclick')&&el.getAttribute('onclick').includes('active-trucks'));switchView('active-trucks',navItem);if(isNew){fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'addDriver',driverName:dName,iqamaNumber:iqNum,plateNumber:combinedPlate,mobileNumber:mobileNum})}).catch(e=>console.error(e));}fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)}).catch(e=>console.error(e));}catch(err){console.error("Check-in Error:",err);alert(currentLang==='ar'?"حدث خطأ في النظام. يرجى المحاولة مرة أخرى.":"A system error occurred. Please try again.");setTimeout(unlockForm,2500);}});}
-function promptSignOut(driverName,plateNumber,securityName,dockNumber,dispatchType){if(window.pendingTransferCheckout){alert("A transfer check-out is still being processed. Please wait.");return;}if(window.pendingTransferSave&&window.pendingTransferRow&&normalizeVehiclePlate(window.pendingTransferRow.plateNumber)===normalizeVehiclePlate(plateNumber)){alert("The transfer is still being saved. Please wait before checking out.");return;}const activeLog=globalLogsCache.find(log=>normalizeVehiclePlate(log.plateNumber)===normalizeVehiclePlate(plateNumber)&&!log.checkOutTime);const isInternalTransfer=Boolean(activeLog&&activeLog.recordType==="transfer");currentSignOutContext={driverName,plateNumber,dockNumber,dispatchType,isInternalTransfer};const subtext=document.getElementById('signOutModalSubtext');if(subtext)subtext.innerText="Vehicle: "+plateNumber;const sc=document.getElementById('checkoutScanners');if(sc){sc.style.display=dispatchType==='Receiving'?'none':'grid';sc.style.gridTemplateColumns=isInternalTransfer&&dispatchType==='Dispatching'?'1fr':'repeat(2, 1fr)';}const truckBox=document.getElementById('checkoutTruckPhotoBox');if(truckBox)truckBox.style.display='block';const itemBox=document.getElementById('checkoutItemPhotoBox');if(itemBox)itemBox.style.display=isInternalTransfer&&dispatchType==='Dispatching'?'none':'block';const sealCont=document.getElementById('checkoutSealContainer');const sealInput=document.getElementById('signOutSeal');const needsDispatchSeal=dispatchType==='Dispatching';if(sealCont)sealCont.style.display=needsDispatchSeal?'block':'none';if(sealInput){sealInput.required=needsDispatchSeal;sealInput.value='';}const modal=document.getElementById('signOutModal');if(modal)modal.classList.add('modal-active');}
+function promptSignOut(driverName,plateNumber,securityName,dockNumber,dispatchType){if(window.pendingTransferCheckout){alert("A transfer check-out is still being processed. Please wait.");return;}if(window.pendingTransferSave&&window.pendingTransferRow&&normalizeVehiclePlate(window.pendingTransferRow.plateNumber)===normalizeVehiclePlate(plateNumber)){alert("The transfer is still being saved. Please wait before checking out.");return;}const activeLog=globalLogsCache.find(log=>normalizeVehiclePlate(log.plateNumber)===normalizeVehiclePlate(plateNumber)&&!log.checkOutTime);const isInternalTransfer=Boolean(activeLog&&activeLog.recordType==="transfer");currentSignOutContext={driverName,plateNumber,dockNumber,dispatchType,isInternalTransfer};const subtext=document.getElementById('signOutModalSubtext');if(subtext)subtext.innerText="Vehicle: "+plateNumber;const sc=document.getElementById('checkoutScanners');if(sc){sc.style.display=dispatchType==='Receiving'?'none':'grid';sc.style.gridTemplateColumns='repeat(2, 1fr)';}const truckBox=document.getElementById('checkoutTruckPhotoBox');if(truckBox)truckBox.style.display='block';const itemBox=document.getElementById('checkoutItemPhotoBox');if(itemBox)itemBox.style.display=dispatchType==='Receiving'?'none':'block';const sealCont=document.getElementById('checkoutSealContainer');const sealInput=document.getElementById('signOutSeal');const needsDispatchSeal=dispatchType==='Dispatching';if(sealCont)sealCont.style.display=needsDispatchSeal?'block':'none';if(sealInput){sealInput.required=needsDispatchSeal;sealInput.value='';}const modal=document.getElementById('signOutModal');if(modal)modal.classList.add('modal-active');}
 const promptSignOutBase=promptSignOut;
 promptSignOut=function(...args){
   promptSignOutBase(...args);
@@ -2149,6 +2149,12 @@ promptSignOut=function(...args){
       log.recordType==="transfer"&&normalizeVehiclePlate(log.plateNumber)===normalizeVehiclePlate(currentSignOutContext.plateNumber)&&!log.checkOutTime
     );
     const savedSeal=String(activeTransfer&&activeTransfer.sealNumber||"").trim();
+    if(activeTransfer){
+      currentSignOutContext.location=activeTransfer.location||loginSelectedLocation;
+      currentSignOutContext.fromLocation=activeTransfer.fromLocation||"";
+      currentSignOutContext.toLocation=activeTransfer.toLocation||"";
+      currentSignOutContext.sealNumber=savedSeal;
+    }
     currentSignOutContext.needsCheckoutSeal=!savedSeal||savedSeal==="--";
     const sealContainer=document.getElementById("checkoutSealContainer");
     const sealInput=document.getElementById("signOutSeal");
@@ -2178,6 +2184,10 @@ if(btnConfirmSignOut){
         alert(currentLang==='ar'?"يرجى إرفاق صورة الشاحنة أولاً.":"Please attach the Truck Picture first.");
         return;
       }
+      if(!tempCheckoutItemPhoto){
+        alert(currentLang==='ar'?"يرجى إرفاق صورة العنصر أولاً.":"Please attach the Item Picture first.");
+        return;
+      }
       if(context.needsCheckoutSeal&&globalLogsCache.some(log=>
         log.recordType==="transfer"&&normalizeTransferSeal(log.sealNumber)===normalizeTransferSeal(seal)
       )){
@@ -2191,9 +2201,16 @@ if(btnConfirmSignOut){
 
     btnConfirmSignOut.innerText="⏳...";
     btnConfirmSignOut.disabled=true;
+    const checkoutPhotos={
+      truckPhoto:tempCheckoutTruckPhoto||"",
+      itemPhoto:tempCheckoutItemPhoto||""
+    };
     const payload={
       action:"checkout",driverName:context.driverName,plateNumber:context.plateNumber,
-      sealNumber:seal,truckPhoto:tempCheckoutTruckPhoto||"",itemPhoto:tempCheckoutItemPhoto||""
+      sealNumber:seal,
+      truckPhoto:isDispatchingTransfer?"":checkoutPhotos.truckPhoto,
+      itemPhoto:isDispatchingTransfer?"":checkoutPhotos.itemPhoto,
+      deferTransferPhotos:isDispatchingTransfer
     };
     try{
       if(context.isInternalTransfer){
@@ -2219,6 +2236,23 @@ if(btnConfirmSignOut){
             match.transferStatus="Received";
           }
           clearRecentTransferSave(match);
+        }
+        if(result.photoSavePending){
+          const transferForPhotos=match||globalLogsCache.find(log=>
+            log.recordType==="transfer"&&normalizeVehiclePlate(log.plateNumber)===normalizeVehiclePlate(context.plateNumber)
+          )||context;
+          saveTransferPhotosInBackground({
+            action:"saveTransferPhotos",transferPhase:"origin-checkout",
+            transferRowNumber:result.transferRowNumber,photoSaveToken:result.photoSaveToken,
+            location:transferForPhotos.location||loginSelectedLocation,
+            fromLocation:transferForPhotos.fromLocation||context.fromLocation,
+            toLocation:transferForPhotos.toLocation||context.toLocation,
+            plateNumber:context.plateNumber,
+            sealNumber:result.sealNumber||transferForPhotos.sealNumber||context.sealNumber||seal,
+            truckPhoto:checkoutPhotos.truckPhoto,itemPhoto:checkoutPhotos.itemPhoto,
+            userRole:userRole,securityEmail:loggedInUser.email,
+            securityName:loggedInUser.name,securityId:loggedInUser.noonId
+          });
         }
         window.pendingTransferCheckout=false;
         window.syncLockUntil=0;
@@ -2535,7 +2569,7 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.18";
+const CURRENT_APP_VERSION="10.22";
 function checkForNewCode(){if(document.visibilityState==="hidden"||window.updateCheckInProgress||Date.now()-(window.lastUpdateCheck||0)<600000)return;window.updateCheckInProgress=true;fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{window.lastUpdateCheck=Date.now();const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{}).finally(()=>{window.updateCheckInProgress=false;});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
@@ -3547,30 +3581,106 @@ function normalizeTransferSeal(value){
   if(/^[\d,]+$/.test(seal))seal=seal.replace(/,/g,"");
   return seal;
 }
+let incomingTransferLookupSequence=0;
+let incomingTransferLookupTimer=null;
+let incomingTransferLookupKey="";
+let incomingTransferLookupDeadline=0;
+function requestIncomingTransferLookup(seal,location,lookupId){
+  const status=document.getElementById("transferLookupStatus");
+  const setStatus=(message,color)=>{if(status){status.textContent=message;status.style.cssText=`display:block;margin-top:.35rem;color:${color};font-size:.8rem`;}};
+  const isCurrent=()=>lookupId===incomingTransferLookupSequence&&
+    normalizeTransferSeal(document.getElementById("sealNumber").value)===seal&&
+    document.getElementById("direction").value==="ST CFCs - نقل بضائع بين مستودعات نون"&&
+    document.getElementById("dispatchSelect").value!=="Dispatching";
+  if(!isCurrent())return;
+  const request={
+    action:"findIncomingTransfer",sealNumber:seal,location:location,
+    userRole:userRole,securityEmail:loggedInUser.email,
+    securityName:loggedInUser.name,securityId:loggedInUser.noonId
+  };
+  fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(request)})
+    .then(response=>response.json().then(result=>({response:response,result:result})))
+    .then(({response,result})=>{
+      if(!isCurrent())return;
+      if(!response.ok||result.status!=="success")throw new Error(result.message||"Unable to check this incoming transfer.");
+      if(result.pendingDispatch){
+        if(Date.now()<incomingTransferLookupDeadline){
+          setStatus("Transfer recorded; waiting for Dispatching checkout...","var(--accent-color)");
+          incomingTransferLookupTimer=setTimeout(()=>requestIncomingTransferLookup(seal,location,lookupId),5000);
+        }else{
+          setStatus("Transfer is still waiting for Dispatching checkout. Re-enter the seal to check again.","var(--accent-color)");
+        }
+        return;
+      }
+      if(!result.found){
+        setStatus("No open incoming transfer found for this seal.","var(--danger-color)");
+        return;
+      }
+      const transfer=result.transfer||{};
+      const dispatch=document.getElementById("dispatchSelect");
+      const fromField=document.getElementById("transferFromLocation");
+      const toField=document.getElementById("transferToLocation");
+      if(dispatch&&!dispatch.value){
+        dispatch.value="Receiving";
+        handleDispatchChange(dispatch);
+      }
+      fromField.value=transfer.fromLocation||"";
+      fromField.disabled=userRole==="guard";
+      toField.value=loginSelectedLocation||transfer.toLocation||"";
+      toField.disabled=userRole==="guard"&&Boolean(loginSelectedLocation);
+      if(transfer.boxType==="Boxes"||transfer.boxType==="Pallets")document.getElementById("boxType").value=transfer.boxType;
+      const quantity=String(transfer.boxCount||"").trim().match(/^(\d+(?:\.\d+)?)\s*(boxes?|pallets?)?$/i);
+      let quantityFound=false;
+      if(quantity){
+        document.getElementById("boxCount").value=quantity[1];
+        if(quantity[2])document.getElementById("boxType").value=/pallet/i.test(quantity[2])?"Pallets":"Boxes";
+        quantityFound=true;
+      }
+      setStatus(quantityFound
+        ?"Incoming transfer found. Receiving selected; From, To, and quantity filled."
+        :"Incoming transfer found and route filled. Quantity is missing from this transfer record.",
+        quantityFound?"var(--success-color)":"var(--text-muted)");
+    })
+    .catch(error=>{
+      if(!isCurrent())return;
+      console.error("Could not look up incoming transfer.",error);
+      setStatus(error.message||"Unable to check this incoming transfer.","var(--danger-color)");
+    });
+}
 window.lookupInternalTransferBySeal=function(value){
   const status=document.getElementById("transferLookupStatus");
   const setStatus=(message,color)=>{if(status){status.textContent=message;status.style.cssText=`display:block;margin-top:.35rem;color:${color};font-size:.8rem`;}}
   if(document.getElementById("direction").value!=="ST CFCs - نقل بضائع بين مستودعات نون"){
+    incomingTransferLookupSequence++;
+    incomingTransferLookupKey="";
+    incomingTransferLookupDeadline=0;
+    clearTimeout(incomingTransferLookupTimer);
     if(status){status.textContent="";status.style.display="none";}
     return;
   }
   const dispatch=document.getElementById("dispatchSelect");
-  const fromField=document.getElementById("transferFromLocation");
   const toField=document.getElementById("transferToLocation");
   syncInternalTransferFromLocation();
   const seal=normalizeTransferSeal(value);
+  incomingTransferLookupSequence++;
+  clearTimeout(incomingTransferLookupTimer);
+  const lookupId=incomingTransferLookupSequence;
   if(!seal){
+    incomingTransferLookupKey="";
+    incomingTransferLookupDeadline=0;
     setStatus(dispatch&&dispatch.value==="Dispatching"
       ?"Enter a seal number for this dispatch."
       :"Enter a seal number to find the incoming transfer.","var(--text-muted)");
     return;
   }
-  if(!window.hasFetchedLogs){setStatus("Checking transfer history...","var(--text-muted)");return;}
-  const sealRecords=globalLogsCache.filter(log=>
-    log.recordType==="transfer"&&
-    normalizeTransferSeal(log.sealNumber)===seal
-  );
   if(dispatch&&dispatch.value==="Dispatching"){
+    incomingTransferLookupKey="";
+    incomingTransferLookupDeadline=0;
+    if(!window.hasFetchedLogs){setStatus("Checking transfer history...","var(--text-muted)");return;}
+    const sealRecords=globalLogsCache.filter(log=>
+      log.recordType==="transfer"&&
+      normalizeTransferSeal(log.sealNumber)===seal
+    );
     const alreadyRecorded=sealRecords.length>0;
     setStatus(alreadyRecorded
       ?"This Seal/Transaction is already recorded; enter a different seal."
@@ -3579,43 +3689,19 @@ window.lookupInternalTransferBySeal=function(value){
     return;
   }
   const receivingLocation=loginSelectedLocation||String(toField.value||"").trim();
-  const matches=sealRecords.filter(log=>
-    String(log.transferStatus||"").trim().toLowerCase()==="in transit"&&
-    (!receivingLocation||String(log.toLocation||"").trim()===receivingLocation)&&
-    normalizeTransferSeal(log.sealNumber)===seal
-  );
-  if(matches.length!==1||sealRecords.length>1){
-    const message=sealRecords.length>1
-      ?"This Seal/Transaction is already recorded more than once; no new Active Trucks entry was created."
-      :matches.length>1
-        ?"Multiple open transfers match this seal. Contact a Supervisor."
-        :sealRecords.length
-          ?"This Seal/Transaction is already recorded; no new Active Trucks entry was created."
-          :"No open incoming transfer found for this seal.";
-    setStatus(message,"var(--danger-color)");
+  if(!receivingLocation){
+    incomingTransferLookupKey="";
+    incomingTransferLookupDeadline=0;
+    setStatus("Choose a valid receiving location before checking this seal.","var(--danger-color)");
     return;
   }
-  const transfer=matches[0];
-  if(dispatch&&!dispatch.value){
-    dispatch.value="Receiving";
-    handleDispatchChange(dispatch);
+  const lookupKey=seal+"|"+receivingLocation;
+  if(lookupKey!==incomingTransferLookupKey){
+    incomingTransferLookupKey=lookupKey;
+    incomingTransferLookupDeadline=Date.now()+120000;
   }
-  fromField.value=transfer.fromLocation||"";
-  fromField.disabled=userRole==="guard";
-  toField.value=loginSelectedLocation||transfer.toLocation||"";
-  toField.disabled=userRole==="guard"&&Boolean(loginSelectedLocation);
-  if(transfer.boxType==="Boxes"||transfer.boxType==="Pallets")document.getElementById("boxType").value=transfer.boxType;
-  const quantity=String(transfer.boxCount||"").trim().match(/^(\d+(?:\.\d+)?)\s*(boxes?|pallets?)?$/i);
-  let quantityFound=false;
-  if(quantity){
-    document.getElementById("boxCount").value=quantity[1];
-    if(quantity[2])document.getElementById("boxType").value=/pallet/i.test(quantity[2])?"Pallets":"Boxes";
-    quantityFound=true;
-  }
-  setStatus(quantityFound
-    ?"Incoming transfer found. Receiving selected; From, To, and quantity filled."
-    :"Incoming transfer found and route filled. Quantity is missing from this transfer record.",
-    quantityFound?"var(--success-color)":"var(--text-muted)");
+  setStatus("Checking incoming transfer...","var(--text-muted)");
+  incomingTransferLookupTimer=setTimeout(()=>requestIncomingTransferLookup(seal,receivingLocation,lookupId),300);
 };
 const entryFormForTransfers=document.getElementById("entryForm");
 if(entryFormForTransfers){
@@ -3704,7 +3790,10 @@ function saveTransferPhotosInBackground(photoPayload){
     })
     .catch(error=>{
       console.error("Transfer photo upload failed:",error);
-      alert("The truck was received and is active, but its pictures could not be saved. Contact a Supervisor to restore the photos.");
+      const message=photoPayload.transferPhase==="origin-checkout"
+        ?"The transfer was dispatched, but its checkout pictures could not be saved. Contact a Supervisor to restore the photos."
+        :"The truck was received and is active, but its pictures could not be saved. Contact a Supervisor to restore the photos.";
+      alert(message);
     });
 }
 async function submitInternalTransfer(dispatchType){
