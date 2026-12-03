@@ -662,6 +662,13 @@ html[dir="rtl"] #introOverlay .login-form-panel::before{direction:rtl}
  .dashboard-hero,.metric-card-slate,.card,.scan-box-dashed,.driver-registry-card,.chart-card,.modal-window{box-shadow:0 3px 8px rgba(0,0,0,.22)!important}
  .modal-overlay{backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+#appNotificationRegion{position:fixed;top:max(1rem,env(safe-area-inset-top));right:1rem;z-index:2147483647;display:grid;gap:.65rem;width:min(440px,calc(100vw - 2rem));pointer-events:none}
+html[dir="rtl"] #appNotificationRegion{right:auto;left:1rem}
+.app-notification{display:flex;align-items:flex-start;gap:.75rem;padding:.85rem 1rem;background:#191c20;border:1px solid rgba(196,168,107,.55);border-left:4px solid var(--accent-color);border-radius:10px;color:var(--text-main);box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:auto}
+.app-notification-message{flex:1;line-height:1.45;overflow-wrap:anywhere}
+.app-notification-dismiss{flex:0 0 auto;border:0;background:transparent;color:var(--text-muted);font-size:1.25rem;line-height:1;cursor:pointer;padding:0 .1rem}
+.app-notification-dismiss:hover{color:var(--accent-color)}
+html[dir="rtl"] .app-notification{border-left:1px solid rgba(196,168,107,.55);border-right:4px solid var(--accent-color)}
 </style>
 <style>
 body.supervisor-mode #view-active-trucks th:last-child,
@@ -1358,6 +1365,36 @@ window.tempOcrSmartPlate = { digits: '', letters: '' };
 window.truckExtensions=JSON.parse(localStorage.getItem('noonSlpExtensions')||'{}');
 window.truckAlerting={};
 window.alertQueue=[];
+window.showAppNotification=function(message){
+  const text=String(message===undefined||message===null?"":message).trim();
+  if(!text)return;
+  let region=document.getElementById("appNotificationRegion");
+  if(!region){
+    region=document.createElement("div");
+    region.id="appNotificationRegion";
+    region.setAttribute("aria-label","Notifications");
+    document.body.appendChild(region);
+  }
+  const notice=document.createElement("div");
+  notice.className="app-notification";
+  notice.setAttribute("role","alert");
+  const messageNode=document.createElement("div");
+  messageNode.className="app-notification-message";
+  messageNode.textContent=text;
+  const dismiss=document.createElement("button");
+  dismiss.className="app-notification-dismiss";
+  dismiss.type="button";
+  dismiss.setAttribute("aria-label","Dismiss notification");
+  dismiss.textContent="×";
+  let timeoutId;
+  const close=()=>{clearTimeout(timeoutId);notice.remove();};
+  dismiss.addEventListener("click",close);
+  notice.append(messageNode,dismiss);
+  region.appendChild(notice);
+  while(region.children.length>4)region.firstElementChild.remove();
+  timeoutId=setTimeout(close,8000);
+};
+window.alert=function(message){window.showAppNotification(message);};
 window.isAlertModalOpen=false;
 window.currentAlert=null;
 window.audioCtx=null;
@@ -2569,7 +2606,7 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.22";
+const CURRENT_APP_VERSION="10.23";
 function checkForNewCode(){if(document.visibilityState==="hidden"||window.updateCheckInProgress||Date.now()-(window.lastUpdateCheck||0)<600000)return;window.updateCheckInProgress=true;fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{window.lastUpdateCheck=Date.now();const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{}).finally(()=>{window.updateCheckInProgress=false;});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
@@ -3832,10 +3869,14 @@ async function submitInternalTransfer(dispatchType){
     alert("This Seal/Transaction is already recorded. Enter a different seal.");
     return;
   }
-  if(dispatchType==="Dispatching"&&loginSelectedLocation!==fromLocation){
+  const isAdmin=userRole==="admin";
+  const transferRecordLocation=isAdmin
+    ?(dispatchType==="Dispatching"?fromLocation:toLocation)
+    :loginSelectedLocation;
+  if(!isAdmin&&dispatchType==="Dispatching"&&loginSelectedLocation!==fromLocation){
     alert("Dispatching must be recorded at the selected From location.");return;
   }
-  if(dispatchType==="Receiving"&&loginSelectedLocation!==toLocation){
+  if(!isAdmin&&dispatchType==="Receiving"&&loginSelectedLocation!==toLocation){
     alert("Receiving must be recorded at the selected To location.");return;
   }
   if(!dockNumber){alert("Please enter a valid numeric Dock Number.");return;}
@@ -3849,8 +3890,8 @@ async function submitInternalTransfer(dispatchType){
   if(!isNew&&dispatchType==="Receiving"&&(!temporaryCapturedImage||!temporaryCapturedItemImage)){
     alert("Attach the truck and item pictures before receiving the transfer.");return;
   }
-  if(globalLogsCache.some(log=>!log.checkOutTime&&String(log.location||"RUH01")===loginSelectedLocation&&String(log.dockNumber).trim()===dockNumber)){
-    alert(`Dock ${dockNumber} is already occupied at ${loginSelectedLocation}.`);return;
+  if(globalLogsCache.some(log=>!log.checkOutTime&&String(log.location||"RUH01")===transferRecordLocation&&String(log.dockNumber).trim()===dockNumber)){
+    alert(`Dock ${dockNumber} is already occupied at ${transferRecordLocation}.`);return;
   }
   const deferredReceivingPhotos=dispatchType==="Receiving"?{
     truckPhoto:temporaryCapturedImage||"",
@@ -3860,6 +3901,7 @@ async function submitInternalTransfer(dispatchType){
   if(button){button.disabled=true;button.innerText="⏳ Processing...";}
   const payload={
     action:"checkin",driverName:driverName,iqamaNumber:iqamaNumber,plateNumber:plateNumber,
+    userRole:userRole,securityEmail:loggedInUser.email,
     mobileNumber:document.getElementById("mobileNumber").value||"N/A",
     securityName:document.getElementById("securityNameField").value||loggedInUser.name,
     securityId:document.getElementById("securityNameId").value||loggedInUser.noonId,
@@ -3871,7 +3913,7 @@ async function submitInternalTransfer(dispatchType){
     truckPhoto:"",itemPhoto:"",
     iqamaPhoto:dispatchType==="Receiving"?"":(temporaryCapturedIqamaImage||""),
     deferTransferPhotos:dispatchType==="Receiving",checkInTime:new Date().toISOString(),
-    location:loginSelectedLocation
+    location:transferRecordLocation
   };
   const previousLogs=globalLogsCache.map(log=>({...log}));
   let optimisticTransfer=null;
@@ -3890,7 +3932,7 @@ async function submitInternalTransfer(dispatchType){
       if(inboundMatches.length===1){
         optimisticTransfer=inboundMatches[0];
         Object.assign(optimisticTransfer,{
-          location:loginSelectedLocation,checkInTime:payload.checkInTime,checkOutTime:"",
+          location:payload.location,checkInTime:payload.checkInTime,checkOutTime:"",
           dockNumber:dockNumber,direction:payload.direction,dispatchType:"Receiving",
           driverName:driverName,iqamaNumber:iqamaNumber,plateNumber:plateNumber,
           securityName:payload.securityName,securityId:payload.securityId,
@@ -3948,7 +3990,7 @@ async function submitInternalTransfer(dispatchType){
         itemPhoto:deferredReceivingPhotos.itemPhoto,
         userRole:userRole,securityName:loggedInUser.name,
         securityId:loggedInUser.noonId,securityEmail:loggedInUser.email,
-        location:loginSelectedLocation
+        location:payload.location
       });
     }
     window.pendingTransferSave=false;
