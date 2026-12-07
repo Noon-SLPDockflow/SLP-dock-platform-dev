@@ -2211,7 +2211,7 @@ function updateSealAndTransferFields(){
     else if(isTransfer&&transfer)formGrid.insertBefore(sealContainer,transfer);
     else formGrid.appendChild(sealContainer);
   }
-  const needsSeal=Boolean(!isTransfer&&dispatch&&dispatch.value==="Receiving");
+  const needsSeal=Boolean(dispatch&&dispatch.value==="Receiving");
   if(seal){seal.required=needsSeal;if(!needsSeal)seal.value="";}
   if(sealContainer)sealContainer.style.display=needsSeal?"block":"none";
   if(quantity){quantity.required=isTransfer;quantity.min=isTransfer?"1":"0";}
@@ -2291,7 +2291,8 @@ if(btnConfirmSignOut){
         return;
       }
       if(context.needsCheckoutSeal&&globalLogsCache.some(log=>
-        log.recordType==="transfer"&&normalizeTransferSeal(log.sealNumber)===normalizeTransferSeal(seal)
+        log.recordType==="transfer"&&log.dispatchType==="Dispatching"&&
+        normalizeTransferSeal(log.sealNumber)===normalizeTransferSeal(seal)
       )){
         alert(currentLang==='ar'?"رقم الختم / المعاملة مسجل بالفعل. يرجى إدخال رقم آخر.":"This Seal/Transaction is already recorded. Enter a different seal.");
         return;
@@ -2695,7 +2696,7 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.30";
+const CURRENT_APP_VERSION="10.31";
 function checkForNewCode(){if(document.visibilityState==="hidden"||window.updateCheckInProgress||Date.now()-(window.lastUpdateCheck||0)<600000)return;window.updateCheckInProgress=true;fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{window.lastUpdateCheck=Date.now();const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{}).finally(()=>{window.updateCheckInProgress=false;});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
@@ -3835,9 +3836,13 @@ async function submitInternalTransfer(dispatchType){
   if(!plateLetters)plateLetters=(selectedPlate.match(/[A-Za-z]+/g)||[]).join("");
   const plateNumber=(plateDigits+" "+plateLetters).trim();
   const isNew=window.currentDriverMode==="new"||window.currentDriverMode==="codriver";
+  const sealNumber=document.getElementById("sealNumber").value.trim();
   if(!["RUH01","RUH07","JED01","JED BK"].includes(fromLocation)||
      !["RUH01","RUH07","JED01","JED BK"].includes(toLocation)||fromLocation===toLocation){
     alert("Select different valid From and To locations for this transfer.");return;
+  }
+  if(dispatchType==="Receiving"&&!sealNumber){
+    alert("Enter the Seal/Transaction number before receiving this ST CFC entry.");return;
   }
   const quantityValue=Number(document.getElementById("boxCount").value);
   if(!Number.isFinite(quantityValue)||quantityValue<=0){
@@ -3880,7 +3885,7 @@ async function submitInternalTransfer(dispatchType){
     securityName:document.getElementById("securityNameField").value||loggedInUser.name,
     securityId:document.getElementById("securityNameId").value||loggedInUser.noonId,
     dockNumber:dockNumber,direction:"ST CFCs - نقل بضائع بين مستودعات نون",dispatchType:dispatchType,
-    fromLocation:fromLocation,toLocation:toLocation,sealNumber:"--",
+    fromLocation:fromLocation,toLocation:toLocation,sealNumber:dispatchType==="Receiving"?sealNumber:"--",
     noonEmployeeId:document.getElementById("noonEmployeeId").value||"N/A",
     quantity:quantityValue,
     boxCount:quantityValue+" "+document.getElementById("boxType").value,
